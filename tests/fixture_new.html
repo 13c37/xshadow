@@ -16,6 +16,7 @@ article article{width:auto}
 // context (dependencies.firstContext chain) whose value has environment.getStore() -> store.getSource().get(id) -> record.
 // records link to each other with { __ref: id }: Tweet -> core -> user_results -> result (User) -> core (screen_name),
 // profile_metadata (profile_interstitial_type), legacy (withheld_in_countries); Tweet -> legacy (possibly_sensitive).
+const Q = new URLSearchParams(location.search);
 const records = {};
 const ref = (id) => ({ __ref: id });
 const put = (id, rec) => { records[id] = rec; return ref(id); };
@@ -61,6 +62,7 @@ const USERS = {
   nograd: makeUser('ok2', { has_graduated_access: undefined }),
   many: makeUser('many', { possibly_sensitive: true, withheld: ['fr'], has_graduated_access: false }),
   carol: makeUser('carol', { possibly_sensitive: true }),
+  me: makeUser('me', { possibly_sensitive: Q.get('meflag') === '1' }),
 };
 const POSTS = [
   { id: '1001', tweet: makeTweet('1001', USERS.clean) },
@@ -80,7 +82,17 @@ const POSTS = [
   { id: '1014', tweet: makeTweet('1014', USERS.nograd) },
   // a repost: the nearest fragment is the repost wrapper (other id), the shown post is 1015: the one matching the link wins
   { id: '1015', tweet: makeTweet('1015', USERS.sens), outer: makeTweet('9015', USERS.clean) },
+  // the logged-in user's own posts: clean, and a sensitive post (?meflag=1 flags the account itself)
+  { id: '1016', tweet: makeTweet('1016', USERS.me) },
+  { id: '1017', tweet: makeTweet('1017', USERS.me, { possibly_sensitive: true }) },
 ];
+// the logged-in user. the store has a Viewer record linking to the User (Viewer -> user_results -> result); the nav has the
+// profile link (aria-label "profile", href /Me: case is ignored). ?nonav=1: no nav link, the store only; ?nolog=1: logged out
+// (neither); ?late=1: the nav link and the Viewer record show up after a while
+const addViewer = () => put('client:root:viewer', { __id: 'client:root:viewer', __typename: 'Viewer', user_results: put('client:root:viewer:ur', { result: ref('U-me') }) });
+const addNav = () => document.querySelector('main').insertAdjacentHTML('beforebegin', '<nav><a href="/home" aria-label="home">home</a><a href="/Me" aria-label="Profile">profile</a></nav>');
+const login = () => { addViewer(); if (!Q.get('nonav')) addNav(); };
+if (!Q.get('nolog')) Q.get('late') ? setTimeout(login, 1200) : login();
 const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z"></path></svg>';
 const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes"><div data-engagement-action="reply"><button>${icon}</button></div>
   <div data-engagement-action="like"><button>${icon}</button></div><div><button data-engagement-action="share" aria-label="Share" aria-haspopup="menu">${icon}</button></div></div>`;
@@ -106,10 +118,10 @@ for (const p of POSTS) addPost(p);
 
 // profile (url path): /nasa has the user fragment on the way up from the h1, /carol only the store (looked up by screen name)
 const who = location.pathname.split('/')[1];
-if (['nasa', 'carol'].includes(who)) {
+if (['nasa', 'carol', 'me'].includes(who)) {
   document.getElementById('profile').innerHTML = `<div><h1>${who}</h1><div id="bio">bio</div></div><div id="stats"><a href="/${who}/following">1 following</a></div>`;
   const chain = fibers('T-none');
-  chain.return.return.memoizedProps = who === 'nasa' ? { user: { __id: 'U-nasa', __fragments: { profileInterstitialGate_user: {} } } } : {};
+  chain.return.return.memoizedProps = who !== 'carol' ? { user: { __id: `U-${who}`, __fragments: { profileInterstitialGate_user: {} } } } : {};
   document.querySelector('main h1')['__reactFiber$abc'] = chain;
   // a profile whose account is flagged: change nasa's record
   if (new URLSearchParams(location.search).get('flag')) records['U-nasa'].possibly_sensitive = true;

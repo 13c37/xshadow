@@ -26,11 +26,18 @@ open x. every post gets its notice under the text, profiles get one under the he
 
 settings: userscript manager menu on x.com → **settings**. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
 
+settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, your own posts and profile always show the notice.
+
 | setting | default | what it does |
 |---|---|---|
-| notice under each post | on | the notice in the timeline, on post pages and in replies |
-| notice on profiles | on | the notice under the profile header |
-| only when there is a problem | off | hides the green "no problems found" notices |
+| posts: your own posts | on | the notice under your own posts |
+| posts: other people's posts | off | the notice under everyone else's posts |
+| posts: also when there's no problem | off | a post shows the notice only when a problem was found |
+| profiles: your own profile | on | the notice under your own profile header |
+| profiles: other people's profiles | on | the notice under other profiles |
+| profiles: also when there's no problem | on | a profile shows the green notice too |
+
+"your own" is the account you are logged in with. if the script can't tell which one it is, every post and profile counts as someone else's. changes apply at once.
 
 ## troubleshooting
 
@@ -40,6 +47,10 @@ settings: userscript manager menu on x.com → **settings**. the panel follows x
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.2.0
+
+- settings per place: your own and other people's posts and profiles, each with its own "also when there's no problem" switch; your own posts and profile always show when your account is flagged. new defaults: own posts, own and other profiles; your old settings carry over
 
 ### 0.1.0
 

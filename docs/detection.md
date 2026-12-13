@@ -29,9 +29,17 @@ posts are relay fragment refs, not data. from an `article` the script takes its 
 
 fields found on the real client (checked on x.com, 13 dec 2026): `User.possibly_sensitive`, `User.has_graduated_access`, `UserProfileMetadata.profile_interstitial_type`, `ApiUser.withheld_in_countries`, `LegacyTweet.possibly_sensitive`. profile: a `user` prop with `__id` on the way up from `main h1`; if there is none, the store is searched for the user with the url's screen name.
 
+## who is "you"
+
+the settings tell your own posts and profile from other people's, so the script needs the logged-in account's screen name (compared case-insensitively with a post's author or the profile name). it looks until found, then keeps it; unknown means every place counts as someone else's.
+
+1. the profile link: old client `a[data-testid="AppTabBar_Profile_Link"]`; new client a link in `nav` / `header` with an `aria-label` containing "profil" and a single-segment href.
+2. new client only, when there is no such link: the relay store's record with `__typename` `Viewer`, followed through its links (`user_results` → `result`) to the `User`.
+
 ## verified and not
 
 - verified on real x (dec 2026): the new client's fiber and store path and the field list above, read in a logged-in session.
 - not available on the new client: `possibly_sensitive_editable` and the media visibility data, so "post age restricted" can only show on the old client. the media-level flags the store has (`sensitive_media_warning`) are not used: the original does not use them and their meaning is unverified.
+- not verified on the real x: how the logged-in user is found. the nav link's `aria-label` and the `Viewer` record (and its link to the user) are modelled on the fixtures, not read from a live session.
 - not verified on the real page: where the notice sits on the new client (before the action bar for posts, below the `/<name>/following` row for profiles); the tests only check the simulated pages.
 - the old client was not checked live, its paths come from the original and from twi-ext, which reads the same props.
