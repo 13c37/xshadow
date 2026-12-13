@@ -6,6 +6,10 @@
 
 shows under every post and on every profile on x (twitter) whether the account or the post is flagged: a small green **no problems found**, or a red list of what x has marked. works on the new x layout (x-web) and the old one.
 
+<img src="docs/notices.webp" alt="notices from xshadow: a profile flagged as sensitive, a post with no problems found, and a post with four flags" width="500">
+
+<sub>notices on other people's posts are off by default, turn them on in the settings.</sub>
+
 a rewrite as a userscript of the browser extension [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) by robot-inventor (mit), which stopped working on x's new web client.
 
 - **account flagged as sensitive**: x's account-level sensitive flag, or a profile marked as sensitive media or offensive (the usual shadowban sign)
