@@ -14,6 +14,7 @@ article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid
 //    is the tweet (possibly_sensitive, possibly_sensitive_editable, mediaVisibilityResults, user{...})
 //  - profile: the fiber of [data-testid=UserName]: pendingProps.children[0].props.children[1].props.user
 // cases are the posts below; "where" says where the props sit (bar = the real path, wrapper = a moved path, none = no data).
+const Q = new URLSearchParams(location.search);
 const user = (o = {}) => ({ screen_name: 'nasa', possibly_sensitive: false, has_graduated_access: true, profile_interstitial_type: '', withheld_in_countries: [], ...o });
 const POSTS = [
   { id: '1001', tweet: { user: user() } },
@@ -30,8 +31,14 @@ const POSTS = [
   { id: '1012', tweet: { user: null } },
   { id: '1013', tweet: { possibly_sensitive: true, possibly_sensitive_editable: true, user: user({ screen_name: 'many', possibly_sensitive: true, withheld_in_countries: ['fr'], has_graduated_access: false }) } },
   { id: '1014', tweet: { user: user({ screen_name: 'ok2', has_graduated_access: undefined, possibly_sensitive: null }) } },
+  // the logged-in user's own posts: clean, and a sensitive post (?meflag=1 flags the account itself)
+  { id: '1016', tweet: { user: user({ screen_name: 'me', possibly_sensitive: Q.get('meflag') === '1' }) } },
+  { id: '1017', tweet: { possibly_sensitive: true, possibly_sensitive_editable: true, user: user({ screen_name: 'me', possibly_sensitive: Q.get('meflag') === '1' }) } },
 ];
-const Q = new URLSearchParams(location.search);
+// the logged-in user: the profile tab of the app bar (the nav link says /Me, the account is "me": case is ignored).
+// ?nolog=1: logged out, no link; ?late=1: the link shows up after a while
+const addNav = () => document.getElementById('layers').insertAdjacentHTML('beforebegin', '<header role="banner"><nav role="navigation"><a href="/home" data-testid="AppTabBar_Home_Link">home</a><a href="/Me" data-testid="AppTabBar_Profile_Link" aria-label="Profile">profile</a></nav></header>');
+if (!Q.get('nolog')) Q.get('late') ? setTimeout(addNav, 1200) : addNav();
 const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><g><path d="M3 3h18v18H3z"></path></g></svg>';
 const actions = (id) => `<div role="group" id="id__${id}" aria-label="1 reply, 2 reposts, 3 likes">
   <div><button data-testid="reply">${icon}</button></div><div><button data-testid="retweet" aria-haspopup="menu">${icon}</button></div>
@@ -56,9 +63,9 @@ for (const p of POSTS) addPost(p);
 
 // profile header (?profile=bad: flagged account; the url path decides whose profile it is)
 const who = location.pathname.split('/')[1];
-if (['nasa', 'flagged', 'stale'].includes(who)) {
+if (['nasa', 'flagged', 'stale', 'me'].includes(who)) {
   const u = who === 'flagged' ? user({ screen_name: 'flagged', possibly_sensitive: true, withheld_in_countries: ['de'] })
-    : who === 'stale' ? user({ screen_name: 'someoneelse' }) : user();
+    : who === 'stale' ? user({ screen_name: 'someoneelse' }) : who === 'me' ? user({ screen_name: 'me', possibly_sensitive: Q.get('meflag') === '1' }) : user();
   document.getElementById('profile').innerHTML = `<div data-testid="UserName"><div><span>@${who}</span></div></div><div><div data-testid="UserDescription">bio</div></div><div id="after">followers</div>`;
   const name = document.querySelector('[data-testid=UserName]');
   name['__reactFiber$abc'] = { pendingProps: { children: [{ props: { children: [null, { props: { user: u } }] } }, null] } };

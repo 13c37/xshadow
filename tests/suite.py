@@ -40,6 +40,10 @@ SHIMS = r"""(() => {
 })();"""
 
 def cfg(**kw): return 'cfg=' + urllib.parse.quote(json.dumps(kw))
+# every place on: the problem checks below look at all posts, not only the maintainer's defaults
+ALL = cfg(postsOwn=True, postsOthers=True, postsClean=True, profileOwn=True, profileOthers=True, profileClean=True)
+KEYS = ['postsOwn', 'postsOthers', 'postsClean', 'profileOwn', 'profileOthers', 'profileClean']
+DEFAULTS = {'postsOwn': True, 'postsOthers': False, 'postsClean': False, 'profileOwn': True, 'profileOthers': True, 'profileClean': True}
 
 async def setup(p, layout='old', path='/home', query='', copies=1):
     b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
@@ -85,7 +89,7 @@ def expected(layout):
     e = {
         '1001': OK, '1002': bad(FLAG), '1003': bad(MEDIA), '1004': bad(OFFENSIVE), '1005': bad('account withheld in de, tr'),
         '1006': bad(LIMITED), '1007': bad(PSENS), '1008': bad(AGE), '1011': NONE, '1012': NONE, '1014': OK,
-        '1013': bad(FLAG, 'account withheld in fr', LIMITED, PSENS),
+        '1013': bad(FLAG, 'account withheld in fr', LIMITED, PSENS), '1016': OK, '1017': bad(PSENS),
     }
     if layout == 'old':
         e.update({'1009': bad(AGE), '1010': OK})
@@ -96,7 +100,7 @@ def expected(layout):
 # ── layouts ──────────────────────────────────────────────────────────────────
 async def layout_checks(p, layout):
     T = 'N' if layout == 'new' else 'O'
-    b, pg, st = await setup(p, layout)
+    b, pg, st = await setup(p, layout, '/home', '?' + ALL)
     got, want = await ev(pg, NOTES), expected(layout)
     def only(*ids): return {k: got.get(k) for k in ids} == {k: want[k] for k in ids}
     check(f'{T}1 clean account and post: green "no problems found"', only('1001', '1014'), {k: got.get(k) for k in ('1001', '1014')})
@@ -142,58 +146,127 @@ async def layout_checks(p, layout):
 
     # profile
     path_ok = '/nasa'
-    b, pg, st = await setup(p, layout, path_ok)
+    b, pg, st = await setup(p, layout, path_ok, '?' + ALL)
     got = await ev(pg, PROFILE)
     below = 'profile' if layout == 'old' else 'stats'
     check(f'{T}17 profile: green notice under the header', got == [1, 'ok', ['no problems found'], below], got)
     await b.close()
     flagged = '/flagged' if layout == 'old' else '/nasa'
-    b, pg, st = await setup(p, layout, flagged, '?flag=1')
+    b, pg, st = await setup(p, layout, flagged, '?flag=1&' + ALL)
     got = await ev(pg, PROFILE)
     lines = [FLAG, 'account withheld in de'] if layout == 'old' else [FLAG]
     check(f'{T}18 profile: flagged account shows its problems', got == [1, 'bad', lines, below], got)
     await b.close()
     if layout == 'new':
-        b, pg, st = await setup(p, layout, '/carol')
+        b, pg, st = await setup(p, layout, '/carol', '?' + ALL)
         got = await ev(pg, PROFILE)
         check(f'{T}19 profile: account found in the store by its screen name when no fragment is on the way up', got == [1, 'bad', [FLAG], 'stats'], got)
         await b.close()
     else:
-        b, pg, st = await setup(p, layout, '/stale')
+        b, pg, st = await setup(p, layout, '/stale', '?' + ALL)
         got = await ev(pg, PROFILE)
         check(f'{T}19 profile: props of another account (stale after navigation) are not shown', got[0] == 0, got)
         await b.close()
-    b, pg, st = await setup(p, layout, '/home')
+    b, pg, st = await setup(p, layout, '/home', '?' + ALL)
     got = await ev(pg, PROFILE)
     check(f'{T}20 no profile notice on the home timeline', got[0] == 0, got)
     check(f'{T}21 no page errors on profiles', not st['errs'], st['errs'][:2])
     await b.close()
 
-async def options(p, layout):
+async def places(p, layout):
     T = 'N' if layout == 'new' else 'O'
-    b, pg, st = await setup(p, layout, '/nasa', '?' + cfg(posts=True, profile=True, onlyProblems=True))
-    got = await ev(pg, NOTES)
-    prof = await ev(pg, PROFILE)
-    greens = [k for k, v in got.items() if v[1] == 'ok']
-    reds = [k for k, v in got.items() if v[1] == 'bad']
-    check(f'{T}22 only when there is a problem: no green notice, red ones stay, also on the profile', not greens and len(reds) >= 8 and prof[0] == 0, (greens, len(reds), prof))
+    full = expected(layout)
+    shown = lambda got: {k for k, v in got.items() if v[0]}
+    greens = lambda got: {k for k, v in got.items() if v[1] == 'ok'}
+    reds = {k for k, v in full.items() if v[1] == 'bad'}
+    async def posts(query, path='/home'):
+        b, pg, st = await setup(p, layout, path, query)
+        got = await ev(pg, NOTES)
+        await b.close()
+        return got, st['errs']
+
+    got, errs = await posts('')
+    check(f'{T}22 defaults, posts: only your own posts, and only the one with a problem', shown(got) == {'1017'} and got['1017'] == bad(PSENS), (shown(got), errs))
+    got, _ = await posts('?' + cfg(postsOthers=True))
+    check(f'{T}23 other people\'s posts on: every problem shows, no green notice', shown(got) == reds | {'1017'} and not greens(got), sorted(shown(got) ^ (reds | {'1017'})))
+    got, _ = await posts('?' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
+    check(f'{T}24 own posts off, others + no-problem on: everything but your own posts', shown(got) == set(full) - {'1011', '1012', '1016', '1017'}, sorted(set(full) - shown(got)))
+    got, _ = await posts('?' + cfg(postsClean=True))
+    check(f'{T}25 no-problem on, others off: your clean post gets the green notice too, the others stay hidden', shown(got) == {'1016', '1017'} and got['1016'] == OK and got['1017'] == bad(PSENS), shown(got))
+    got, _ = await posts('?' + cfg(postsOwn=False, postsOthers=False, postsClean=True))
+    check(f'{T}26 own and others off: no post notice at all', not shown(got), shown(got))
+    got, _ = await posts('?' + cfg(postsOthers=True, postsClean=True, postsOwn=True))
+    check(f'{T}27 all post switches on: all posts, green for clean ones', got == {k: v for k, v in full.items()} | {k: v for k, v in got.items() if k not in full}, {k: v for k, v in got.items() if full.get(k) != v})
+
+    # your own account flagged: all your posts and the profile show, with the no-problem switches off (the defaults here)
+    got, _ = await posts('?meflag=1')
+    check(f'{T}28 own account flagged: your clean post shows the problem although "no problem" is off; others stay hidden', shown(got) == {'1016', '1017'} and got['1016'] == bad(FLAG) and got['1017'] == bad(FLAG, PSENS), (got['1016'], got['1017']))
+    got, _ = await posts('?meflag=1&' + cfg(postsOwn=False))
+    check(f'{T}29 own account flagged but own posts off: nothing', not shown(got), shown(got))
+
+    # who is "you": the viewer. nav link / store (new), the profile tab (old); logged out: all are other people's
+    got, _ = await posts('?nolog=1')
+    check(f'{T}30 viewer unknown (logged out): nothing shown with the defaults (others off)', not shown(got), shown(got))
+    got, _ = await posts('?nolog=1&' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
+    check(f'{T}31 viewer unknown: your posts count as other people\'s', {'1016', '1017'} <= shown(got), shown(got))
+    if layout == 'new':
+        got, _ = await posts('?nonav=1')
+        check(f'{T}32 viewer found in the relay store (Viewer -> user_results -> result) when the nav has no profile link', shown(got) == {'1017'}, shown(got))
+        got, _ = await posts('?nonav=1&nolog=1&' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
+        check(f'{T}32b no nav link and no Viewer record: unknown', {'1016', '1017'} <= shown(got), shown(got))
+    b, pg, st = await setup(p, layout, '/home', '?late=1&' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
+    first = shown(await ev(pg, NOTES))
+    await pg.wait_for_timeout(2500)
+    later = shown(await ev(pg, NOTES))
+    check(f'{T}33 viewer found later (the nav loads late): places are redone, your own posts go', {'1016', '1017'} <= first and not ({'1016', '1017'} & later) and '1001' in later, (first & {'1016', '1017'}, later & {'1016', '1017'}))
+    check(f'{T}34 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
-    b, pg, st = await setup(p, layout, '/nasa', '?' + cfg(posts=False, profile=True, onlyProblems=False))
-    got, prof = await ev(pg, NOTES), await ev(pg, PROFILE)
-    check(f'{T}23 posts off: no notice under posts, profile still shown', all(v[0] == 0 for v in got.values()) and prof[0] == 1, (prof,))
-    await b.close()
-    b, pg, st = await setup(p, layout, '/nasa', '?' + cfg(posts=True, profile=False, onlyProblems=False))
-    got, prof = await ev(pg, NOTES), await ev(pg, PROFILE)
-    check(f'{T}24 profile off: no profile notice, posts still shown', prof[0] == 0 and got['1002'] == bad(FLAG), (prof, got.get('1002')))
-    check(f'{T}25 no page errors', not st['errs'], st['errs'][:2])
-    await b.close()
+
+    # profiles
+    async def profile(path, query=''):
+        b, pg, st = await setup(p, layout, path, query)
+        got = await ev(pg, PROFILE)
+        await b.close()
+        return got[0], got[1]
+    check(f'{T}35 defaults, profiles: your own and other people\'s, green or red', [await profile('/me'), await profile('/nasa')] == [(1, 'ok'), (1, 'ok')])
+    check(f'{T}36 own profile off: only other people\'s', [await profile('/me', '?' + cfg(profileOwn=False)), await profile('/nasa', '?' + cfg(profileOwn=False))] == [(0, None), (1, 'ok')])
+    check(f'{T}37 other people\'s profiles off: only your own', [await profile('/me', '?' + cfg(profileOthers=False)), await profile('/nasa', '?' + cfg(profileOthers=False))] == [(1, 'ok'), (0, None)])
+    check(f'{T}38 profile no-problem off: a clean profile shows nothing, a flagged one still does',
+          [await profile('/nasa', '?' + cfg(profileClean=False)), await profile('/nasa', '?flag=1&' + cfg(profileClean=False))] == [(0, None), (1, 'bad')] if layout == 'new' else
+          [await profile('/nasa', '?' + cfg(profileClean=False)), await profile('/flagged', '?' + cfg(profileClean=False))] == [(0, None), (1, 'bad')])
+    check(f'{T}39 own account flagged: your profile shows the problem although "no problem" is off',
+          await profile('/me', '?meflag=1&' + cfg(profileClean=False)) == (1, 'bad') and await profile('/me', '?' + cfg(profileClean=False)) == (0, None))
+    check(f'{T}40 viewer unknown: your profile counts as someone else\'s', await profile('/me', '?nolog=1&' + cfg(profileOwn=False)) == (1, 'ok'))
+
+async def migration(p):
+    async def after(old):
+        b, pg, st = await setup(p, 'new', '/home', '?' + cfg(**old))
+        await ev(pg, "() => window.__menu[0].fn()")
+        panel = await ev(pg, "() => Object.fromEntries([...document.querySelectorAll('.xshadow-overlay input')].map((i) => [i.dataset.key, i.checked]))")
+        stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:settings'))")
+        await b.close()
+        return panel, stored
+    def want(**kw): return {**DEFAULTS, **kw}
+    cases = [
+        ('M1 old posts:false turns both post switches off', {'posts': False}, want(postsOwn=False, postsOthers=False)),
+        ('M2 old profile:false turns both profile switches off', {'profile': False}, want(profileOwn=False, profileOthers=False)),
+        ('M3 old onlyProblems:true turns both no-problem switches off', {'onlyProblems': True}, want(postsClean=False, profileClean=False)),
+        ('M4 old keys at their old defaults: the new defaults', {'posts': True, 'profile': True, 'onlyProblems': False}, want()),
+        ('M5 all old keys together', {'posts': False, 'profile': False, 'onlyProblems': True},
+         want(postsOwn=False, postsOthers=False, profileOwn=False, profileOthers=False, postsClean=False, profileClean=False)),
+        ('M6 missing and unknown keys take the new defaults, known new keys stay', {'postsOthers': True, 'foo': 1, 'profileClean': 'x'}, want(postsOthers=True)),
+    ]
+    for name, old, new in cases:
+        panel, stored = await after(old)
+        legacy = any(k in old for k in ('posts', 'profile', 'onlyProblems'))
+        check(name + (' (stored in the new keys, old ones gone)' if legacy else ''), panel == new and (stored == new if legacy else True), (panel, stored))
 
 # ── settings ─────────────────────────────────────────────────────────────────
 async def settings(p):
     b, pg, st = await setup(p, 'new')
     panel = """() => { const o = document.querySelector('.xshadow-overlay'); if (!o) return null;
-        const v = [...o.querySelectorAll('input')].map((i) => i.checked);
-        return { posts: v[0], profile: v[1], onlyProblems: v[2],
+        const v = Object.fromEntries([...o.querySelectorAll('input')].map((i) => [i.dataset.key, i.checked]));
+        return { ...v, sections: [...o.querySelectorAll('h3')].map((h) => h.textContent), labels: [...o.querySelectorAll('.xshadow-row > span')].map((e) => e.firstChild.textContent),
                  dark: o.firstElementChild.classList.contains('xshadow-dark'), version: o.querySelector('.xshadow-version').textContent,
                  scheme: getComputedStyle(o.firstElementChild).colorScheme }; }"""
     async def open_panel():
@@ -202,8 +275,10 @@ async def settings(p):
     names = await ev(pg, '() => window.__menu.map((m) => m.name)')
     check('S1 settings: one menu command, "settings"', names == ['settings'], names)
     got = await open_panel()
-    defaults = {'posts': True, 'profile': True, 'onlyProblems': False}
-    check('S2 settings: shows the defaults', got and {k: got[k] for k in defaults} == defaults, got)
+    defaults = DEFAULTS
+    check('S2 settings: shows the defaults (own posts, own and other people\'s profiles, no-problem for profiles)', got and {k: got[k] for k in defaults} == defaults, got)
+    check('S2b settings: sections "posts" and "profiles", three switches each, lowercase labels',
+          got and got['sections'] == ['posts', 'profiles'] and got['labels'] == ['your own posts', "other people's posts", "also when there's no problem", 'your own profile', "other people's profiles", "also when there's no problem"], got)
     check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
     got = await ev(pg, """() => { const r = document.querySelector('.xshadow-panel').getBoundingClientRect(), h = document.querySelector('.xshadow-panel header').getBoundingClientRect();
         return { centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2, header: h.height > 30 && h.top >= r.top }; }""")
@@ -237,20 +312,25 @@ async def settings(p):
     await ev(pg, "() => document.dispatchEvent(new CustomEvent('13c37:settings-open'))")
     check("S6 settings: another script's panel closes this one", await ev(pg, panel) is None)
     await open_panel()
-    await pg.click('.xshadow-overlay .xshadow-row:has-text("only when") input')
+    await pg.click('.xshadow-overlay input[data-key=postsOthers]')
     await pg.wait_for_timeout(200)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:settings'))")
     got = await ev(pg, NOTES)
-    check('S7 settings: changes save as they are made', stored == {**defaults, 'onlyProblems': True}, stored)
-    check('S8 settings: and act at once (green notices gone, red ones stay)', not [k for k, v in got.items() if v[1] == 'ok'] and got['1002'] == bad(FLAG), {k: v[1] for k, v in got.items()})
-    await pg.click('.xshadow-overlay .xshadow-row:has-text("under each post") input')
+    check('S7 settings: changes save as they are made', stored == {**defaults, 'postsOthers': True}, stored)
+    check("S8 settings: and act at once (other people's problem posts appear, no green ones)", got['1002'] == bad(FLAG) and got['1001'] == NONE, (got['1002'], got['1001']))
+    await pg.click('.xshadow-overlay input[data-key=postsClean]')
     await pg.wait_for_timeout(200)
     got = await ev(pg, NOTES)
-    check('S9 settings: posts off removes every post notice', all(v[0] == 0 for v in got.values()), got.get('1002'))
+    check('S8b settings: no-problem on makes the green notices appear', got['1001'] == OK, got['1001'])
+    await pg.click('.xshadow-overlay input[data-key=postsOwn]')
+    await pg.click('.xshadow-overlay input[data-key=postsOthers]')
+    await pg.wait_for_timeout(200)
+    got = await ev(pg, NOTES)
+    check('S9 settings: own and others off removes every post notice', all(v[0] == 0 for v in got.values()), got.get('1002'))
     await pg.click('.xshadow-overlay .xshadow-x'); await pg.wait_for_timeout(50)
     await goto(pg, 'https://x.com/home')
     got = await open_panel()
-    check('S10 settings: kept after a reload', got and got['posts'] is False and got['onlyProblems'] is True, got)
+    check('S10 settings: kept after a reload', got and got['postsOwn'] is False and got['postsOthers'] is False and got['postsClean'] is True, got)
     await pg.click('.xshadow-overlay .xshadow-reset')
     first = [await ev(pg, "() => document.querySelector('.xshadow-reset').textContent"), await ev(pg, "() => JSON.parse(localStorage.getItem('gm:settings'))")]
     await pg.click('.xshadow-overlay .xshadow-reset')
@@ -259,7 +339,7 @@ async def settings(p):
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:settings'))")
     notes = await ev(pg, NOTES)
     check('S11 settings: reset asks once more, then refills the form, stores the defaults and notices are back',
-          first == ['click again to reset', {**defaults, 'posts': False, 'onlyProblems': True}] and {k: got[k] for k in defaults} == defaults and stored == defaults and notes['1001'] == OK,
+          first == ['click again to reset', {**defaults, 'postsOwn': False, 'postsClean': True, 'postsOthers': False}] and {k: got[k] for k in defaults} == defaults and stored == defaults and notes['1017'] == bad(PSENS),
           (first, got, stored))
     await pg.click('.xshadow-overlay .xshadow-x'); await pg.wait_for_timeout(50)
     await goto(pg, 'https://x.com/home?light=1')
@@ -291,8 +371,8 @@ async def main():
     async with async_playwright() as p:
         for layout in ('new', 'old'):
             await layout_checks(p, layout)
-            await options(p, layout)
-        for part in (settings, second_copy):
+            await places(p, layout)
+        for part in (migration, settings, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

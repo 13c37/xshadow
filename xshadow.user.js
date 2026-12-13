@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.1.0
+// @version      0.2.0
 // @description  Shows under every post and on profiles on x.com whether the account or the post is flagged (shadowban signs: sensitive flag, limited account, withheld, age restriction). Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -35,14 +35,38 @@
   unsafeWindow.xshadowLoaded = true;
 
   // ── settings ─────────────────────────────────────────────────────────────
-  const DEFAULTS = { posts: true, profile: true, onlyProblems: false };
-  const settings = { ...DEFAULTS, ...GM_getValue('settings', {}) };
+  // per place (posts, profiles): your own, other people's, and whether to also show "no problems found"
+  const DEFAULTS = {
+    postsOwn: true, postsOthers: false, postsClean: false,
+    profileOwn: true, profileOthers: true, profileClean: true,
+  };
+
+  /** stored settings -> current ones; unknown or missing keys take the defaults, the 0.1 keys (posts, profile, onlyProblems) are carried over */
+  function migrate(stored) {
+    const old = stored && typeof stored === 'object' ? stored : {};
+    const out = { ...DEFAULTS };
+    for (const key of Object.keys(DEFAULTS)) if (typeof old[key] === 'boolean') out[key] = old[key];
+    const legacy = (keys, value) => { for (const key of keys) if (typeof old[key] !== 'boolean') out[key] = value; };
+    if (old.posts === false) legacy(['postsOwn', 'postsOthers'], false);
+    if (old.profile === false) legacy(['profileOwn', 'profileOthers'], false);
+    if (old.onlyProblems === true) legacy(['postsClean', 'profileClean'], false);
+    return out;
+  }
+  const stored = GM_getValue('settings', {});
+  const settings = migrate(stored);
+  if (stored && typeof stored === 'object' && ['posts', 'profile', 'onlyProblems'].some((key) => key in stored)) GM_setValue('settings', { ...settings });
+
   /** [section, [[key, label, control, hint?]]]; control: 'switch' */
   const FIELDS = [
-    ['show', [
-      ['posts', 'notice under each post', 'switch', 'account and post checks, under the post\'s text'],
-      ['profile', 'notice on profiles', 'switch', 'the account check, under the profile header'],
-      ['onlyProblems', 'only when there is a problem', 'switch', 'hides the green "no problems found"'],
+    ['posts', [
+      ['postsOwn', 'your own posts', 'switch'],
+      ['postsOthers', 'other people\'s posts', 'switch'],
+      ['postsClean', 'also when there\'s no problem', 'switch', 'off: a post shows the notice only when a problem was found'],
+    ]],
+    ['profiles', [
+      ['profileOwn', 'your own profile', 'switch'],
+      ['profileOthers', 'other people\'s profiles', 'switch'],
+      ['profileClean', 'also when there\'s no problem', 'switch', 'off: a profile shows the notice only when a problem was found'],
     ]],
   ];
 
@@ -291,7 +315,15 @@
     return note;
   }
 
-  const shown = (problems) => !(settings.onlyProblems && !problems.length);
+  /**
+   * whether a place shows its notice: its own / others switch, then the "no problem" switch. a flagged own account makes
+   * every own post and profile a problem case (the account problems are part of them), so those always show
+   */
+  function shown(kind, name, problems) {
+    const own = !!viewer && name.toLowerCase() === viewer;
+    if (!settings[kind + (own ? 'Own' : 'Others')]) return false;
+    return problems.length > 0 || settings[kind + 'Clean'];
+  }
 
   // posts: once per post (WeakMap by article, keyed by status id so a recycled article is redone)
   let posts = new WeakMap();
@@ -311,7 +343,7 @@
     const id = ownStatusId(article);
     if (!st || st.id !== id) {
       st?.note?.remove();
-      posts.set(article, (st = { id, tries: 0, note: null, problems: null }));
+      posts.set(article, (st = { id, tries: 0, note: null, problems: null, author: '' }));
     }
     if (st.note?.isConnected && article.contains(st.note)) return;
     if (!st.problems) {
@@ -320,8 +352,9 @@
       const data = guard(() => (isNewClient() ? readNewPost(article) : readOldPost(article)));
       if (!data) return void setTimeout(queueScan, 400);
       st.problems = analyze(data);
+      st.author = data.user.screen_name;
     }
-    if (!shown(st.problems)) return;
+    if (!shown('posts', st.author, st.problems)) return;
     const anchor = postAnchor(article);
     if (!anchor) return;
     st.note = makeNote(st.problems);
@@ -356,7 +389,7 @@
       profile.note?.remove();
       profile = { name, tries: 0, note: null, problems: null };
     }
-    if (!name || profile.note?.isConnected || (profile.problems && !shown(profile.problems))) return;
+    if (!name || profile.note?.isConnected || (profile.problems && !shown('profile', name, profile.problems))) return;
     const target = profileTarget(name);
     if (!target) return;
     if (!profile.problems) {
@@ -366,9 +399,70 @@
       if (!user) return void setTimeout(queueScan, 400);
       profile.problems = analyze({ user });
     }
-    if (!shown(profile.problems)) return;
+    if (!shown('profile', name, profile.problems)) return;
     profile.note = makeNote(profile.problems, { profile: name });
     target.at.after(profile.note);
+  }
+
+  // ── who is logged in ─────────────────────────────────────────────────────
+  let viewer = ''; // lowercase screen name, '' while unknown (then every post and profile counts as someone else's)
+
+  /** old client: the profile tab; new client: the profile link in the nav (aria-label "profile") */
+  function viewerFromNav() {
+    const old = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+    const links = old ? [old] : [...document.querySelectorAll('nav a[href], header a[href]')].filter((a) => /profil/i.test(a.getAttribute('aria-label') || ''));
+    for (const a of links) {
+      const m = /^\/([A-Za-z0-9_]{1,20})\/?$/.exec(a.getAttribute('href') || '');
+      if (m && !RESERVED.has(m[1].toLowerCase())) return m[1].toLowerCase();
+    }
+    return '';
+  }
+
+  /** the user a record leads to (links followed a few steps: user_results -> result, ...) */
+  function linkedUser(read, rec) {
+    const seen = new Set([rec]);
+    let level = [rec];
+    for (let depth = 0; depth < 4 && level.length; depth++) {
+      const next = [];
+      for (const r of level) {
+        for (const key of Object.keys(r)) {
+          const target = isObj(r[key]) && !Array.isArray(r[key]) ? deref(read, r[key]) : null;
+          if (!isObj(target) || seen.has(target)) continue;
+          seen.add(target);
+          if (target.__typename === 'User') { const user = newUser(read, target); if (user) return user; }
+          next.push(target);
+        }
+      }
+      level = next;
+    }
+    return null;
+  }
+
+  /** new client: the relay store's Viewer record links to the logged-in User */
+  function viewerFromStore() {
+    for (const el of [document.querySelector('nav'), document.querySelector('main'), document.querySelector('article'), document.body]) {
+      const read = el && readerFrom(fiberChain(el));
+      if (!read) continue;
+      for (const id of guard(() => read.source.getRecordIDs?.()) ?? []) {
+        const rec = read.get(id);
+        const user = rec?.__typename === 'Viewer' && linkedUser(read, rec);
+        if (user) return user.screen_name.toLowerCase();
+      }
+      return '';
+    }
+    return '';
+  }
+
+  let viewerAt = 0;
+  let viewerTries = 0;
+  /** looks for the viewer until found (throttled); true when found just now */
+  function lookupViewer() {
+    if (viewer || Date.now() - viewerAt < (viewerTries < 12 ? 500 : 5000)) return false;
+    viewerAt = Date.now();
+    viewerTries++;
+    viewer = guard(() => viewerFromNav() || viewerFromStore()) || '';
+    if (!viewer && viewerTries < 12) setTimeout(queueScan, 600);
+    return !!viewer;
   }
 
   // ── scan ─────────────────────────────────────────────────────────────────
@@ -381,13 +475,14 @@
 
   function scan() {
     queued = false;
-    if (settings.posts) {
+    if (lookupViewer()) return refresh(); // own and other people's places differ: redo them
+    if (settings.postsOwn || settings.postsOthers) {
       for (const article of document.querySelectorAll('article')) {
         if (article.parentElement?.closest('article')) continue;
         try { processPost(article); } catch (err) { console.warn('[xshadow]', err); }
       }
     }
-    if (settings.profile) {
+    if (settings.profileOwn || settings.profileOthers) {
       try { processProfile(); } catch (err) { console.warn('[xshadow]', err); }
     }
   }
@@ -422,6 +517,7 @@
     const inputs = {};
     const row = ([key, label, , hint]) => {
       const input = h('input', { type: 'checkbox', role: 'switch', className: 'xshadow-switch' });
+      input.dataset.key = key;
       inputs[key] = input;
       return h('label', { className: 'xshadow-row' }, h('span', { textContent: label }, hint && h('small', { textContent: hint })), input);
     };

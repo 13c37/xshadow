@@ -6,7 +6,7 @@ a rewrite as a userscript of the shadowban scanner extension by robot-inventor (
 
 ### usage
 - open x, the notices are there
-- settings: userscript manager menu → **settings** (notice under posts, on profiles, only when there is a problem)
+- settings: userscript manager menu → **settings** (per place: your own and other people's posts and profiles, and whether to also show "no problems found")
 
 the flags are x's own account-level signs and can be wrong in both directions: a hint, not a verdict.
 
