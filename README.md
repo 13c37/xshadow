@@ -43,7 +43,7 @@ settings are per place, as in the original: **your own** and **other people's**,
 | posts: also when there's no problem | off | a post shows the notice only when a problem was found |
 | profiles: your own profile | on | the notice under your own profile header |
 | profiles: other people's profiles | on | the notice under other profiles |
-| profiles: also when there's no problem | on | a profile shows the green notice too |
+| profiles: also when there's no problem | off | a profile shows the notice only when a problem was found |
 
 "your own" is the account you are logged in with. if the script can't tell which one it is, every post and profile counts as someone else's. changes apply at once.
 
@@ -55,6 +55,11 @@ settings are per place, as in the original: **your own** and **other people's**,
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.2.1
+
+- profiles show the notice only when a problem was found by default (the "also when there's no problem" switch is off); settings you saved before keep their value
+- fix: on the new layout, a flagged profile could show "no problems found", or the notice landed in the wrong place or not at all, when the profile was opened from another page or loaded slowly. the notice now waits for the profile header and for the profile's own data
 
 ### 0.2.0
 

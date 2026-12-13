@@ -43,7 +43,7 @@ def cfg(**kw): return 'cfg=' + urllib.parse.quote(json.dumps(kw))
 # every place on: the problem checks below look at all posts, not only the maintainer's defaults
 ALL = cfg(postsOwn=True, postsOthers=True, postsClean=True, profileOwn=True, profileOthers=True, profileClean=True)
 KEYS = ['postsOwn', 'postsOthers', 'postsClean', 'profileOwn', 'profileOthers', 'profileClean']
-DEFAULTS = {'postsOwn': True, 'postsOthers': False, 'postsClean': False, 'profileOwn': True, 'profileOthers': True, 'profileClean': True}
+DEFAULTS = {'postsOwn': True, 'postsOthers': False, 'postsClean': False, 'profileOwn': True, 'profileOthers': True, 'profileClean': False}
 
 async def setup(p, layout='old', path='/home', query='', copies=1):
     b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
@@ -228,15 +228,27 @@ async def places(p, layout):
         got = await ev(pg, PROFILE)
         await b.close()
         return got[0], got[1]
-    check(f'{T}35 defaults, profiles: your own and other people\'s, green or red', [await profile('/me'), await profile('/nasa')] == [(1, 'ok'), (1, 'ok')])
-    check(f'{T}36 own profile off: only other people\'s', [await profile('/me', '?' + cfg(profileOwn=False)), await profile('/nasa', '?' + cfg(profileOwn=False))] == [(0, None), (1, 'ok')])
-    check(f'{T}37 other people\'s profiles off: only your own', [await profile('/me', '?' + cfg(profileOthers=False)), await profile('/nasa', '?' + cfg(profileOthers=False))] == [(1, 'ok'), (0, None)])
+    flagged = '/nasa' if layout == 'new' else '/flagged'
+    check(f'{T}35 defaults, profiles: only when there is a problem, your own and other people\'s',
+          [await profile('/me'), await profile('/nasa'), await profile(flagged, '?flag=1' if layout == 'new' else ''), await profile('/me', '?meflag=1')] == [(0, None), (0, None), (1, 'bad'), (1, 'bad')])
+    check(f'{T}36 own profile off: only other people\'s', [await profile('/me', '?' + cfg(profileOwn=False, profileClean=True)), await profile('/nasa', '?' + cfg(profileOwn=False, profileClean=True))] == [(0, None), (1, 'ok')])
+    check(f'{T}37 other people\'s profiles off: only your own', [await profile('/me', '?' + cfg(profileOthers=False, profileClean=True)), await profile('/nasa', '?' + cfg(profileOthers=False, profileClean=True))] == [(1, 'ok'), (0, None)])
     check(f'{T}38 profile no-problem off: a clean profile shows nothing, a flagged one still does',
           [await profile('/nasa', '?' + cfg(profileClean=False)), await profile('/nasa', '?flag=1&' + cfg(profileClean=False))] == [(0, None), (1, 'bad')] if layout == 'new' else
           [await profile('/nasa', '?' + cfg(profileClean=False)), await profile('/flagged', '?' + cfg(profileClean=False))] == [(0, None), (1, 'bad')])
     check(f'{T}39 own account flagged: your profile shows the problem although "no problem" is off',
           await profile('/me', '?meflag=1&' + cfg(profileClean=False)) == (1, 'bad') and await profile('/me', '?' + cfg(profileClean=False)) == (0, None))
-    check(f'{T}40 viewer unknown: your profile counts as someone else\'s', await profile('/me', '?nolog=1&' + cfg(profileOwn=False)) == (1, 'ok'))
+    check(f'{T}40 viewer unknown: your profile counts as someone else\'s', await profile('/me', '?nolog=1&' + cfg(profileOwn=False, profileClean=True)) == (1, 'ok'))
+    if layout == 'new':
+        async def late(query):
+            b, pg, st = await setup(p, layout, '/nasa', query)
+            await pg.wait_for_timeout(3500)
+            got = await ev(pg, PROFILE)
+            await b.close()
+            return got[0], got[1], got[3]
+        check(f'{T}41 profile drawn late (old page\'s h1, stats later, partial record first, busy dom): one notice under the stats with the real state',
+              [await late('?late=1&flag=1'), await late('?late=1&' + cfg(profileClean=True))] == [(1, 'bad', 'stats'), (1, 'ok', 'stats')],
+              [await late('?late=1&flag=1')])
 
 async def migration(p):
     async def after(old):

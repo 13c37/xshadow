@@ -126,5 +126,20 @@ if (['nasa', 'carol', 'me'].includes(who)) {
   // a profile whose account is flagged: change nasa's record
   if (new URLSearchParams(location.search).get('flag')) records['U-nasa'].possibly_sensitive = true;
 }
+// ?late=1 on /nasa: coming from another page. the old page's h1 is still there, the store has only a post author's
+// partial record (no possibly_sensitive), the header comes without stats and the stats come later, while the dom keeps
+// changing (every change runs a scan)
+if (who === 'nasa' && Q.get('late')) {
+  const prof = document.getElementById('profile');
+  const full = prof.innerHTML, chain = document.querySelector('main h1')['__reactFiber$abc'];
+  const flagged = records['U-nasa'].possibly_sensitive;
+  delete records['U-nasa'].possibly_sensitive;
+  prof.innerHTML = '<div id="topbar"><h1>Home</h1></div>';
+  const tick = setInterval(() => { document.getElementById('timeline').dataset.t = Date.now(); prof.append(document.createComment('x')); }, 15);
+  setTimeout(() => { prof.innerHTML = full.replace(/<div id="stats">.*<\/div>$/, ''); prof.querySelector('h1')['__reactFiber$abc'] = chain; }, 300);
+  setTimeout(() => { prof.insertAdjacentHTML('beforeend', `<div id="stats"><a href="/nasa/following">1 following</a></div>`); }, 900);
+  setTimeout(() => { records['U-nasa'].possibly_sensitive = flagged; }, 2500);
+  setTimeout(() => clearInterval(tick), 4000);
+}
 window.__ready = true;
 </script></body></html>
