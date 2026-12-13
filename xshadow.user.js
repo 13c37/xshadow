@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.2.1
+// @version      0.2.2
 // @description  Shows under every post and on profiles on x.com whether the account or the post is flagged (shadowban signs: sensitive flag, limited account, withheld, age restriction). Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -315,7 +315,8 @@
     const bad = problems.length > 0;
     const note = h('div', { className: 'xshadow-note', role: 'note', title: 'xshadow: based on what x sends to your browser. account checks can be wrong either way.' },
       h('span', { className: 'xshadow-dot' }),
-      h('div', {}, ...(bad ? problems : ['no problems found']).map((text) => h('div', { textContent: text }))));
+      // a profile's notice is one line under the handle (like a ban line on a game profile), a post's one line per problem
+      h('div', {}, ...(bad ? (extra?.profile ? [problems.join(' · ')] : problems) : ['no problems found']).map((text) => h('div', { textContent: text }))));
     note.dataset.state = bad ? 'bad' : 'ok';
     Object.assign(note.dataset, extra);
     return note;
@@ -389,14 +390,16 @@
       let heading = null;
       for (let box = following?.parentElement, i = 0; box && box.tagName !== 'MAIN' && !heading && i < 12; box = box.parentElement, i++) heading = box.querySelector('h1');
       if (!heading) return null;
-      return { el: heading, read: () => readNewProfile(heading, name), at: following.parentElement };
+      // under the @handle line; the stats row if x drew no handle
+      const header = heading.closest('div')?.parentElement || following.parentElement;
+      const handle = [...header.querySelectorAll('span')].find((el) => !el.children.length && el.textContent.trim().toLowerCase() === `@${name}`);
+      return { el: heading, read: () => readNewProfile(heading, name), at: handle?.parentElement || following.parentElement };
     }
     const names = [...document.querySelectorAll('[data-testid="UserName"]')].filter((el) => !el.closest('article, [data-testid="UserCell"]'));
     for (const el of names) {
       const raw = oldProfileUser(el);
       if (userFrom(raw)?.screen_name.toLowerCase() !== name) continue;
-      const bioOrName = document.querySelector('[data-testid="UserDescription"]') || el;
-      return { el, read: () => userFrom(raw), at: bioOrName.parentElement?.parentElement || bioOrName };
+      return { el, read: () => userFrom(raw), at: el }; // under the name and @handle
     }
     return null;
   }

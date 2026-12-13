@@ -148,19 +148,19 @@ async def layout_checks(p, layout):
     path_ok = '/nasa'
     b, pg, st = await setup(p, layout, path_ok, '?' + ALL)
     got = await ev(pg, PROFILE)
-    below = 'profile' if layout == 'old' else 'stats'
-    check(f'{T}17 profile: green notice under the header', got == [1, 'ok', ['no problems found'], below], got)
+    below = 'uname' if layout == 'old' else 'handle'
+    check(f'{T}17 profile: green notice under the name and handle', got == [1, 'ok', ['no problems found'], below], got)
     await b.close()
     flagged = '/flagged' if layout == 'old' else '/nasa'
     b, pg, st = await setup(p, layout, flagged, '?flag=1&' + ALL)
     got = await ev(pg, PROFILE)
-    lines = [FLAG, 'account withheld in de'] if layout == 'old' else [FLAG]
-    check(f'{T}18 profile: flagged account shows its problems', got == [1, 'bad', lines, below], got)
+    lines = [FLAG + ' · account withheld in de'] if layout == 'old' else [FLAG]
+    check(f'{T}18 profile: flagged account shows its problems on one line', got == [1, 'bad', lines, below], got)
     await b.close()
     if layout == 'new':
         b, pg, st = await setup(p, layout, '/carol', '?' + ALL)
         got = await ev(pg, PROFILE)
-        check(f'{T}19 profile: account found in the store by its screen name when no fragment is on the way up', got == [1, 'bad', [FLAG], 'stats'], got)
+        check(f'{T}19 profile: account found in the store by its screen name when no fragment is on the way up', got == [1, 'bad', [FLAG], 'handle'], got)
         await b.close()
     else:
         b, pg, st = await setup(p, layout, '/stale', '?' + ALL)
@@ -246,8 +246,8 @@ async def places(p, layout):
             got = await ev(pg, PROFILE)
             await b.close()
             return got[0], got[1], got[3]
-        check(f'{T}41 profile drawn late (old page\'s h1, stats later, partial record first, busy dom): one notice under the stats with the real state',
-              [await late('?late=1&flag=1'), await late('?late=1&' + cfg(profileClean=True))] == [(1, 'bad', 'stats'), (1, 'ok', 'stats')],
+        check(f'{T}41 profile drawn late (old page\'s h1, stats later, partial record first, busy dom): one notice under the handle with the real state',
+              [await late('?late=1&flag=1'), await late('?late=1&' + cfg(profileClean=True))] == [(1, 'bad', 'handle'), (1, 'ok', 'handle')],
               [await late('?late=1&flag=1')])
 
 async def migration(p):

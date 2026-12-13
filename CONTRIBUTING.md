@@ -48,7 +48,7 @@ x serves the old react native client (`#react-root`, `data-testid`) or the new o
 
 ### notice placement
 
-the profile notice goes under the stats row (following / followers), never inside the name, handle or bio block: that part is the account owner's own design. posts: under the text (old layout) or above the action bar (new layout).
+the profile notice is one line right under the @handle, above the bio, like a ban line on a game profile; if x draws no handle, under the stats row. posts: under the text (old layout) or above the action bar (new layout).
 
 ### testing setup
 
