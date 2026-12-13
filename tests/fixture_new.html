@@ -119,7 +119,7 @@ for (const p of POSTS) addPost(p);
 // profile (url path): /nasa has the user fragment on the way up from the h1, /carol only the store (looked up by screen name)
 const who = location.pathname.split('/')[1];
 if (['nasa', 'carol', 'me'].includes(who)) {
-  document.getElementById('profile').innerHTML = `<div><h1>${who}</h1><div id="bio">bio</div></div><div id="stats"><a href="/${who}/following">1 following</a></div>`;
+  document.getElementById('profile').innerHTML = `<div><div><span><h1>${who}</h1></span><span id="handle"><span>@${who}</span></span></div><div id="bio">bio</div></div><div id="stats"><a href="/${who}/following">1 following</a></div>`;
   const chain = fibers('T-none');
   chain.return.return.memoizedProps = who !== 'carol' ? { user: { __id: `U-${who}`, __fragments: { profileInterstitialGate_user: {} } } } : {};
   document.querySelector('main h1')['__reactFiber$abc'] = chain;

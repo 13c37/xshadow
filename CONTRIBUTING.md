@@ -46,6 +46,10 @@ what x exposes changes. a field that is missing is "no data", never "no problem"
 
 x serves the old react native client (`#react-root`, `data-testid`) or the new one (x-web: `<html data-app-version>`, no `data-testid`). both must keep working. notes and selectors: twOpenOriginalImage's [docs/x-new-ui-notes.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/x-new-ui-notes.md).
 
+### notice placement
+
+the profile notice is one line right under the @handle, above the bio, like a ban line on a game profile; if x draws no handle, under the stats row. posts: under the text (old layout) or above the action bar (new layout).
+
 ### testing setup
 
 maintainer: violentmonkey on helium (chromium, windows), dark and light themes.

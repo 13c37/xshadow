@@ -66,7 +66,7 @@ const who = location.pathname.split('/')[1];
 if (['nasa', 'flagged', 'stale', 'me'].includes(who)) {
   const u = who === 'flagged' ? user({ screen_name: 'flagged', possibly_sensitive: true, withheld_in_countries: ['de'] })
     : who === 'stale' ? user({ screen_name: 'someoneelse' }) : who === 'me' ? user({ screen_name: 'me', possibly_sensitive: Q.get('meflag') === '1' }) : user();
-  document.getElementById('profile').innerHTML = `<div data-testid="UserName"><div><span>@${who}</span></div></div><div><div data-testid="UserDescription">bio</div></div><div id="after">followers</div>`;
+  document.getElementById('profile').innerHTML = `<div data-testid="UserName" id="uname"><div><span>@${who}</span></div></div><div><div data-testid="UserDescription">bio</div></div><div id="after">followers</div>`;
   const name = document.querySelector('[data-testid=UserName]');
   name['__reactFiber$abc'] = { pendingProps: { children: [{ props: { children: [null, { props: { user: u } }] } }, null] } };
 }

@@ -32,10 +32,10 @@ settings are per place, as in the original: **your own** and **other people's**,
 
 | setting | default | what it does |
 |---|---|---|
-| posts: your own posts | on | the notice under your own posts |
+| posts: your own posts | off | the notice under your own posts |
 | posts: other people's posts | off | the notice under everyone else's posts |
 | posts: also when there's no problem | off | a post shows the notice only when a problem was found |
-| profiles: your own profile | on | the notice under your own profile header |
+| profiles: your own profile | on | the notice under your own @handle |
 | profiles: other people's profiles | on | the notice under other profiles |
 | profiles: also when there's no problem | off | a profile shows the notice only when a problem was found |
 
@@ -49,6 +49,12 @@ settings are per place, as in the original: **your own** and **other people's**,
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.2.2
+
+- the profile notice is one line right under the @handle, above the bio
+- your own posts no longer show the notice by default (turn on "your own posts" for it); your own profile still does, and settings you saved before keep their value
+- the notice text is gray like x's own meta lines, only the dot keeps the red or green, so it sits in the background of the post
 
 ### 0.2.1
 
