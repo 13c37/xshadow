@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.2.0
+// @version      0.2.1
 // @description  Shows under every post and on profiles on x.com whether the account or the post is flagged (shadowban signs: sensitive flag, limited account, withheld, age restriction). Works on the old and the new x-web layout.
 // @author       13c37
 // @license      MIT
@@ -38,7 +38,7 @@
   // per place (posts, profiles): your own, other people's, and whether to also show "no problems found"
   const DEFAULTS = {
     postsOwn: true, postsOthers: false, postsClean: false,
-    profileOwn: true, profileOthers: true, profileClean: true,
+    profileOwn: true, profileOthers: true, profileClean: false,
   };
 
   /** stored settings -> current ones; unknown or missing keys take the defaults, the 0.1 keys (posts, profile, onlyProblems) are carried over */
@@ -273,7 +273,7 @@
     if (!read) return null;
     for (const fiber of chain) {
       const id = fiber.memoizedProps?.user?.__id ?? fiber.pendingProps?.user?.__id;
-      const user = typeof id === 'string' && newUser(read, read.get(id));
+      const user = typeof id === 'string' && fullUser(read, read.get(id));
       if (user && user.screen_name.toLowerCase() === name) return user;
     }
     // no fragment on the way up: look the account up in the store by its screen name
@@ -281,10 +281,16 @@
     for (const id of ids ?? []) {
       const rec = read.get(id);
       if (rec?.__typename !== 'User') continue;
-      const user = newUser(read, rec);
+      const user = fullUser(read, rec);
       if (user && user.screen_name.toLowerCase() === name) return user;
     }
     return null;
+  }
+
+  /** a profile's user, only once the store has the profile's own fields: a post author's record lacks them, read as clean */
+  function fullUser(read, rec) {
+    if (!isObj(rec) || pick(read, rec, 'possibly_sensitive', { via: ['legacy'] }) === undefined) return null;
+    return newUser(read, rec);
   }
 
   // ── rules (shadowban scanner's) ──────────────────────────────────────────
@@ -327,7 +333,18 @@
 
   // posts: once per post (WeakMap by article, keyed by status id so a recycled article is redone)
   let posts = new WeakMap();
-  const MAX_TRIES = 6;
+  const MAX_TRIES = 20;
+  const RETRY_MS = 400;
+
+  /** one read attempt per RETRY_MS: a scan runs on every dom change, which would use up the tries while x still loads */
+  function attempt(st) {
+    const now = Date.now();
+    if (st.tries >= MAX_TRIES) return false;
+    if (now - (st.last || 0) < RETRY_MS) return void setTimeout(queueScan, RETRY_MS - (now - st.last)), false;
+    st.tries++;
+    st.last = now;
+    return true;
+  }
 
   function postAnchor(article) {
     if (!isNewClient()) {
@@ -347,10 +364,9 @@
     }
     if (st.note?.isConnected && article.contains(st.note)) return;
     if (!st.problems) {
-      if (st.tries >= MAX_TRIES) return;
-      st.tries++;
+      if (!attempt(st)) return;
       const data = guard(() => (isNewClient() ? readNewPost(article) : readOldPost(article)));
-      if (!data) return void setTimeout(queueScan, 400);
+      if (!data) return void setTimeout(queueScan, RETRY_MS);
       st.problems = analyze(data);
       st.author = data.user.screen_name;
     }
@@ -367,10 +383,13 @@
 
   function profileTarget(name) {
     if (isNewClient()) {
-      const heading = document.querySelector('main h1');
-      if (!heading) return null;
+      // the header is the nearest box around this account's following link that has the name heading; nothing until both
+      // are there (on the way from another page, that page's h1 and the half-drawn profile are still in the dom)
       const following = [...document.querySelectorAll('main a[href]')].find((a) => a.getAttribute('href').toLowerCase() === `/${name}/following`);
-      return { el: heading, read: () => readNewProfile(heading, name), at: following?.parentElement || heading.parentElement };
+      let heading = null;
+      for (let box = following?.parentElement, i = 0; box && box.tagName !== 'MAIN' && !heading && i < 12; box = box.parentElement, i++) heading = box.querySelector('h1');
+      if (!heading) return null;
+      return { el: heading, read: () => readNewProfile(heading, name), at: following.parentElement };
     }
     const names = [...document.querySelectorAll('[data-testid="UserName"]')].filter((el) => !el.closest('article, [data-testid="UserCell"]'));
     for (const el of names) {
@@ -393,10 +412,9 @@
     const target = profileTarget(name);
     if (!target) return;
     if (!profile.problems) {
-      if (profile.tries >= MAX_TRIES) return;
-      profile.tries++;
+      if (!attempt(profile)) return;
       const user = guard(target.read);
-      if (!user) return void setTimeout(queueScan, 400);
+      if (!user) return void setTimeout(queueScan, RETRY_MS);
       profile.problems = analyze({ user });
     }
     if (!shown('profile', name, profile.problems)) return;
