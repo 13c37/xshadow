@@ -1,5 +1,7 @@
 # xshadow
 
+[![greasy fork version](https://img.shields.io/greasyfork/v/610610?label=greasy%20fork)](https://greasyfork.org/en/scripts/610610-xshadow)
+[![greasy fork installs](https://img.shields.io/greasyfork/dt/610610?label=installs)](https://greasyfork.org/en/scripts/610610-xshadow)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 shows under every post and on every profile on x (twitter) whether the account or the post is flagged: a small green **no problems found**, or a red list of what x has marked. works on the new x layout (x-web) and the old one.
@@ -16,7 +18,7 @@ a rewrite as a userscript of the browser extension [shadowban scanner](https://g
 
 1. install a userscript manager: [violentmonkey](https://violentmonkey.github.io/), [tampermonkey](https://www.tampermonkey.net/) or [scriptcat](https://docs.scriptcat.org/en/).
 2. chrome / edge only: open `chrome://extensions` (or `edge://extensions`), open your manager's **details** and enable **allow user scripts** (on older versions: turn on **developer mode** instead). without this, manifest v3 browsers don't run userscripts.
-3. install the script from the [latest github release](https://github.com/13c37/xshadow/releases/latest/download/xshadow.user.js), published automatically for every version ([all releases](https://github.com/13c37/xshadow/releases)), then reload x.com.
+3. install the script from **[greasy fork](https://greasyfork.org/en/scripts/610610-xshadow)** or from the [latest github release](https://github.com/13c37/xshadow/releases/latest/download/xshadow.user.js), published automatically for every version ([all releases](https://github.com/13c37/xshadow/releases)), then reload x.com.
 
 updates arrive automatically through your userscript manager.
 
