@@ -50,10 +50,6 @@ x serves the old react native client (`#react-root`, `data-testid`) or the new o
 
 maintainer: violentmonkey on helium (chromium, windows), dark and light themes.
 
-### screenshots
-
-`docs/settings.webp` is the panel rendered from the test page (`fixture_new.html`, dark, page content hidden, 720 px wide webp). `docs/notices.webp` is the same test page at `/carol` with every place on, restyled to look like x (invented names and text, no real accounts); the notices are the script's own output. redo them when the panel or the notices change.
-
 ### related
 
 - [xembed](https://github.com/13c37/xembed), [xsave](https://github.com/13c37/xsave), [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) and [xtweaks](https://github.com/13c37/xtweaks) are the sibling scripts. users run them together, so none may break another.

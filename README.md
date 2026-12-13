@@ -6,10 +6,6 @@
 
 shows under every post and on every profile on x (twitter) whether the account or the post is flagged: a small green **no problems found**, or a red list of what x has marked. works on the new x layout (x-web) and the old one.
 
-<img src="docs/notices.webp" alt="notices from xshadow: a profile flagged as sensitive, a post with no problems found, and a post with four flags" width="500">
-
-<sub>notices on other people's posts are off by default, turn them on in the settings.</sub>
-
 a rewrite as a userscript of the browser extension [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) by robot-inventor (mit), which stopped working on x's new web client.
 
 - **account flagged as sensitive**: x's account-level sensitive flag, or a profile marked as sensitive media or offensive (the usual shadowban sign)
@@ -31,8 +27,6 @@ updates arrive automatically through your userscript manager.
 open x. every post gets its notice under the text, profiles get one under the header. how the data is read, and what is and isn't verified: [docs/detection.md](docs/detection.md).
 
 settings: userscript manager menu on x.com → **settings**. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
-
-<img src="docs/settings.webp" alt="the xshadow settings panel" width="360">
 
 settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, your own posts and profile always show the notice.
 
