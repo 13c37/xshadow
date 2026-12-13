@@ -1,0 +1,561 @@
+// ==UserScript==
+// @name         xshadow
+// @namespace    https://github.com/13c37/xshadow
+// @version      0.1.0
+// @description  Shows under every post and on profiles on x.com whether the account or the post is flagged (shadowban signs: sensitive flag, limited account, withheld, age restriction). Works on the old and the new x-web layout.
+// @author       13c37
+// @license      MIT
+// @homepageURL  https://github.com/13c37/xshadow
+// @supportURL   https://github.com/13c37/xshadow/issues
+// @downloadURL  https://raw.githubusercontent.com/13c37/xshadow/main/xshadow.user.js
+// @updateURL    https://raw.githubusercontent.com/13c37/xshadow/main/xshadow.user.js
+// @match        https://x.com/*
+// @match        https://twitter.com/*
+// @exclude      https://x.com/i/flow/*
+// @grant        GM_addStyle
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
+// @sandbox      JavaScript
+// @inject-into  page
+// @run-at       document-start
+// @noframes
+// ==/UserScript==
+
+// a rewrite of the idea of shadowban scanner by robot-inventor (mit): https://github.com/Robot-Inventor/shadowban-scanner
+// how the data is read on each layout: docs/detection.md
+
+(() => {
+  'use strict';
+
+  // a second copy (installed twice, or in two managers) would add every notice twice
+  // (a flag on the page's window: at document-start there is no <html> element yet)
+  if (unsafeWindow.xshadowLoaded) return;
+  unsafeWindow.xshadowLoaded = true;
+
+  // ── settings ─────────────────────────────────────────────────────────────
+  const DEFAULTS = { posts: true, profile: true, onlyProblems: false };
+  const settings = { ...DEFAULTS, ...GM_getValue('settings', {}) };
+  /** [section, [[key, label, control, hint?]]]; control: 'switch' */
+  const FIELDS = [
+    ['show', [
+      ['posts', 'notice under each post', 'switch', 'account and post checks, under the post\'s text'],
+      ['profile', 'notice on profiles', 'switch', 'the account check, under the profile header'],
+      ['onlyProblems', 'only when there is a problem', 'switch', 'hides the green "no problems found"'],
+    ]],
+  ];
+
+  function h(tag, props, ...children) {
+    const el = Object.assign(document.createElement(tag), props);
+    el.append(...children.filter(Boolean));
+    return el;
+  }
+
+  // ── reading what x's client knows ────────────────────────────────────────
+  const isObj = (v) => v !== null && typeof v === 'object';
+  const guard = (fn) => { try { return fn(); } catch { return null; } };
+
+  function expando(el, prefix) {
+    for (const name of Object.getOwnPropertyNames(el)) if (name.startsWith(prefix)) return el[name];
+    return null;
+  }
+  const propsOf = (el) => expando(el, '__reactProps$');
+  const fiberOf = (el) => expando(el, '__reactFiber$');
+
+  const isNewClient = () => !document.getElementById('react-root');
+
+  /** a plain user object, whatever the layout: only the fields the rules use */
+  function userFrom(raw) {
+    if (!isObj(raw) || typeof raw.screen_name !== 'string') return null;
+    return {
+      screen_name: raw.screen_name,
+      possibly_sensitive: raw.possibly_sensitive === true,
+      has_graduated_access: raw.has_graduated_access,
+      profile_interstitial_type: typeof raw.profile_interstitial_type === 'string' ? raw.profile_interstitial_type : '',
+      withheld_in_countries: Array.isArray(raw.withheld_in_countries) ? raw.withheld_in_countries.filter((c) => typeof c === 'string') : [],
+    };
+  }
+
+  // old client: react props on the dom nodes (the original's way, plus a bounded search in case the path moves) ───────
+  const SKIP_KEYS = new Set(['_owner', '_store', 'ref', '$$typeof', 'return', 'child', 'sibling', 'alternate', 'stateNode']);
+
+  /** first object under `root` (breadth first, bounded) that `test` accepts; props trees can hold whole fibers */
+  function search(root, test, maxDepth = 6, maxNodes = 800) {
+    const seen = new Set();
+    let level = [root];
+    let nodes = 0;
+    for (let depth = 0; depth <= maxDepth && level.length; depth++) {
+      const next = [];
+      for (const node of level) {
+        if (!isObj(node) || seen.has(node) || ++nodes > maxNodes) continue;
+        seen.add(node);
+        if (test(node)) return node;
+        for (const key of Object.keys(node)) if (!SKIP_KEYS.has(key)) next.push(node[key]);
+      }
+      level = next;
+    }
+    return null;
+  }
+
+  const isOldUser = (o) => isObj(o) && !Array.isArray(o) && typeof o.screen_name === 'string' && ('possibly_sensitive' in o || 'profile_interstitial_type' in o || 'has_graduated_access' in o);
+  const isOldTweet = (o) => !Array.isArray(o) && isOldUser(o.user);
+
+  function oldTweet(article) {
+    const bar = article.querySelector('div[role="group"][id]');
+    const known = bar && propsOf(bar)?.children?.[1]?.props?.retweetWithCommentLink?.state?.quotedStatus;
+    // on the known path the shape is certain, and x leaves possibly_sensitive out when it is false
+    if (isObj(known) && 'user' in known) return known;
+    // fallback: props of the bar, its ancestors up to the article, then the article's own wrappers
+    const els = [];
+    for (let el = bar; el && article.contains(el); el = el.parentElement) els.push(el);
+    els.push(...article.querySelectorAll(':scope > *, :scope > * > *'));
+    for (const el of els) {
+      const props = propsOf(el);
+      const found = props && search(props, isOldTweet);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function readOldPost(article) {
+    const tweet = oldTweet(article);
+    const user = tweet && userFrom(tweet.user);
+    if (!user) return null;
+    return {
+      user,
+      tweet: {
+        possibly_sensitive: tweet.possibly_sensitive === true,
+        possibly_sensitive_editable: tweet.possibly_sensitive_editable,
+        // the original also counts a blurred image interstitial as age restriction
+        blurred: typeof tweet.mediaVisibilityResults?.blurred_image_interstitial?.opacity === 'number',
+      },
+    };
+  }
+
+  function oldProfileUser(el) {
+    // like twi-ext: the fiber's props, then the dom node's react props
+    const fiber = fiberOf(el);
+    for (const props of [fiber?.pendingProps, fiber?.memoizedProps, propsOf(el)]) {
+      const known = props?.children?.[0]?.props?.children?.[1]?.props?.user;
+      if (isObj(known) && userFrom(known)) return known;
+    }
+    for (let node = el, i = 0; node && i < 6; node = node.parentElement, i++) {
+      const props = propsOf(node);
+      const found = props && search(props, isOldUser, 5);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // new client (x-web): posts are relay fragment refs; the data lives in the relay store ─────────────────────────────
+  function fiberChain(el) {
+    const chain = [];
+    for (let fiber = fiberOf(el), i = 0; isObj(fiber) && i < 400; fiber = fiber.return, i++) chain.push(fiber);
+    return chain;
+  }
+
+  /** the relay record source: a context value on the way up that has environment.getStore (or is the environment) */
+  function readerFrom(chain) {
+    for (const fiber of chain) {
+      let ctx = fiber.dependencies?.firstContext;
+      for (let n = 0; isObj(ctx) && n < 64; ctx = ctx.next, n++) {
+        const value = ctx.memoizedValue;
+        const env = typeof value?.environment?.getStore === 'function' ? value.environment : typeof value?.getStore === 'function' ? value : null;
+        const source = env && guard(() => env.getStore().getSource());
+        if (source && typeof source.get === 'function') return { get: (id) => guard(() => source.get(id)) ?? null, source };
+      }
+    }
+    return null;
+  }
+
+  /** a field of a record; relay may store fields with arguments as `name(arg:...)` */
+  function val(rec, name) {
+    if (!isObj(rec)) return undefined;
+    if (name in rec) return rec[name];
+    for (const key of Object.keys(rec)) if (key.startsWith(`${name}(`)) return rec[key];
+    return undefined;
+  }
+  /** follow a {__ref: id} link (or take an inline object) */
+  function deref(read, value) {
+    if (!isObj(value)) return null;
+    return typeof value.__ref === 'string' ? read.get(value.__ref) : value;
+  }
+  const link = (read, rec, name) => deref(read, val(rec, name));
+
+  /** a field on the record itself, else on the records it links to by name (`via`), else (any) on any linked record */
+  function pick(read, rec, name, { via = [], any = false } = {}) {
+    let v = val(rec, name);
+    if (v !== undefined) return v;
+    const linked = via.map((l) => link(read, rec, l));
+    if (any && isObj(rec)) for (const key of Object.keys(rec)) if (isObj(rec[key]) && typeof rec[key].__ref === 'string') linked.push(read.get(rec[key].__ref));
+    for (const other of linked) {
+      v = val(other, name);
+      if (v !== undefined) return v;
+    }
+    return undefined;
+  }
+
+  function newUser(read, rec) {
+    if (!isObj(rec)) return null;
+    return userFrom({
+      screen_name: pick(read, rec, 'screen_name', { via: ['core', 'legacy'] }),
+      possibly_sensitive: pick(read, rec, 'possibly_sensitive', { via: ['legacy'] }),
+      has_graduated_access: pick(read, rec, 'has_graduated_access', { via: ['legacy'] }),
+      profile_interstitial_type: pick(read, rec, 'profile_interstitial_type', { via: ['profile_metadata'], any: true }),
+      withheld_in_countries: pick(read, rec, 'withheld_in_countries', { via: ['legacy'], any: true }),
+    });
+  }
+
+  /** the post's status id, from its own time link or the [data-href] wrapper (an article of a repost can see two tweets) */
+  function ownStatusId(article) {
+    const own = [...article.querySelectorAll('a[href*="/status/"]')].filter((a) => a.closest('article') === article);
+    const a = own.find((l) => l.querySelector('time')) || own[0];
+    const m = /\/status\/(\d+)/.exec(a?.getAttribute('href') || article.closest('[data-href]')?.getAttribute('data-href') || '');
+    return m ? m[1] : '';
+  }
+
+  function readNewPost(article) {
+    const chain = fiberChain(article);
+    const read = readerFrom(chain);
+    if (!read) return null;
+    const records = [];
+    for (const fiber of chain) {
+      for (const props of [fiber.memoizedProps, fiber.pendingProps]) {
+        const id = props?.tweet?.__id;
+        const rec = typeof id === 'string' ? read.get(id) : null;
+        if (isObj(rec) && typeof rec.rest_id === 'string' && (rec.__typename === undefined || rec.__typename === 'Tweet')) records.push(rec);
+      }
+    }
+    const want = ownStatusId(article);
+    const tweet = records.find((r) => r.rest_id === want) || records[0];
+    if (!tweet) return null;
+    const user = newUser(read, link(read, link(read, link(read, tweet, 'core'), 'user_results'), 'result'));
+    if (!user) return null;
+    return {
+      user,
+      tweet: {
+        possibly_sensitive: pick(read, tweet, 'possibly_sensitive', { via: ['legacy'] }) === true,
+        // not seen in the new client's store (dec 2026): then age restriction can't be told
+        possibly_sensitive_editable: pick(read, tweet, 'possibly_sensitive_editable', { via: ['legacy'] }),
+        blurred: false,
+      },
+    };
+  }
+
+  function readNewProfile(heading, name) {
+    const chain = fiberChain(heading);
+    const read = readerFrom(chain);
+    if (!read) return null;
+    for (const fiber of chain) {
+      const id = fiber.memoizedProps?.user?.__id ?? fiber.pendingProps?.user?.__id;
+      const user = typeof id === 'string' && newUser(read, read.get(id));
+      if (user && user.screen_name.toLowerCase() === name) return user;
+    }
+    // no fragment on the way up: look the account up in the store by its screen name
+    const ids = guard(() => read.source.getRecordIDs?.());
+    for (const id of ids ?? []) {
+      const rec = read.get(id);
+      if (rec?.__typename !== 'User') continue;
+      const user = newUser(read, rec);
+      if (user && user.screen_name.toLowerCase() === name) return user;
+    }
+    return null;
+  }
+
+  // ── rules (shadowban scanner's) ──────────────────────────────────────────
+  /** list of problems; empty = none found */
+  function analyze({ user, tweet }) {
+    const problems = [];
+    if (user.possibly_sensitive) problems.push('account flagged as sensitive (possible shadowban)');
+    if (user.profile_interstitial_type === 'sensitive_media') problems.push('profile marked as sensitive media');
+    if (user.profile_interstitial_type === 'offensive_profile_content') problems.push('profile marked as offensive');
+    if (user.withheld_in_countries.length) problems.push(`account withheld in ${user.withheld_in_countries.join(', ')}`);
+    if (user.has_graduated_access === false) problems.push('new or limited account');
+    if (tweet) {
+      const restricted = (tweet.possibly_sensitive && tweet.possibly_sensitive_editable === false) || tweet.blurred;
+      if (restricted) problems.push('post age restricted');
+      else if (tweet.possibly_sensitive) problems.push('post marked as sensitive');
+    }
+    return problems;
+  }
+
+  // ── notices ──────────────────────────────────────────────────────────────
+  function makeNote(problems, extra) {
+    const bad = problems.length > 0;
+    const note = h('div', { className: 'xshadow-note', role: 'note', title: 'xshadow: based on what x sends to your browser. account checks can be wrong either way.' },
+      h('span', { className: 'xshadow-dot' }),
+      h('div', {}, ...(bad ? problems : ['no problems found']).map((text) => h('div', { textContent: text }))));
+    note.dataset.state = bad ? 'bad' : 'ok';
+    Object.assign(note.dataset, extra);
+    return note;
+  }
+
+  const shown = (problems) => !(settings.onlyProblems && !problems.length);
+
+  // posts: once per post (WeakMap by article, keyed by status id so a recycled article is redone)
+  let posts = new WeakMap();
+  const MAX_TRIES = 6;
+
+  function postAnchor(article) {
+    if (!isNewClient()) {
+      const text = [...article.querySelectorAll('[data-testid="tweetText"]')].find((t) => !t.closest('[role="link"]'));
+      if (text) return [text, 'after'];
+    }
+    const bar = [...article.querySelectorAll('[role="group"]')].find((g) => g.closest('article') === article && (g.id || g.querySelector('[data-engagement-action], [data-testid="like"]')));
+    return bar ? [bar, 'before'] : null;
+  }
+
+  function processPost(article) {
+    let st = posts.get(article);
+    const id = ownStatusId(article);
+    if (!st || st.id !== id) {
+      st?.note?.remove();
+      posts.set(article, (st = { id, tries: 0, note: null, problems: null }));
+    }
+    if (st.note?.isConnected && article.contains(st.note)) return;
+    if (!st.problems) {
+      if (st.tries >= MAX_TRIES) return;
+      st.tries++;
+      const data = guard(() => (isNewClient() ? readNewPost(article) : readOldPost(article)));
+      if (!data) return void setTimeout(queueScan, 400);
+      st.problems = analyze(data);
+    }
+    if (!shown(st.problems)) return;
+    const anchor = postAnchor(article);
+    if (!anchor) return;
+    st.note = makeNote(st.problems);
+    anchor[0][anchor[1] === 'after' ? 'after' : 'before'](st.note);
+  }
+
+  // profile: one notice per account
+  const RESERVED = new Set(['home', 'explore', 'notifications', 'messages', 'i', 'settings', 'search', 'compose', 'tos', 'privacy', 'login', 'logout', 'signup', 'jobs', 'communities']);
+  let profile = { name: '', tries: 0, note: null, problems: null };
+
+  function profileTarget(name) {
+    if (isNewClient()) {
+      const heading = document.querySelector('main h1');
+      if (!heading) return null;
+      const following = [...document.querySelectorAll('main a[href]')].find((a) => a.getAttribute('href').toLowerCase() === `/${name}/following`);
+      return { el: heading, read: () => readNewProfile(heading, name), at: following?.parentElement || heading.parentElement };
+    }
+    const names = [...document.querySelectorAll('[data-testid="UserName"]')].filter((el) => !el.closest('article, [data-testid="UserCell"]'));
+    for (const el of names) {
+      const raw = oldProfileUser(el);
+      if (userFrom(raw)?.screen_name.toLowerCase() !== name) continue;
+      const bioOrName = document.querySelector('[data-testid="UserDescription"]') || el;
+      return { el, read: () => userFrom(raw), at: bioOrName.parentElement?.parentElement || bioOrName };
+    }
+    return null;
+  }
+
+  function processProfile() {
+    const m = /^\/([A-Za-z0-9_]{1,20})(?:\/(?:with_replies|highlights|media|articles|likes))?\/?$/.exec(location.pathname);
+    const name = m && !RESERVED.has(m[1].toLowerCase()) ? m[1].toLowerCase() : '';
+    if (profile.name !== name) {
+      profile.note?.remove();
+      profile = { name, tries: 0, note: null, problems: null };
+    }
+    if (!name || profile.note?.isConnected || (profile.problems && !shown(profile.problems))) return;
+    const target = profileTarget(name);
+    if (!target) return;
+    if (!profile.problems) {
+      if (profile.tries >= MAX_TRIES) return;
+      profile.tries++;
+      const user = guard(target.read);
+      if (!user) return void setTimeout(queueScan, 400);
+      profile.problems = analyze({ user });
+    }
+    if (!shown(profile.problems)) return;
+    profile.note = makeNote(profile.problems, { profile: name });
+    target.at.after(profile.note);
+  }
+
+  // ── scan ─────────────────────────────────────────────────────────────────
+  let queued = false;
+  function queueScan() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(scan);
+  }
+
+  function scan() {
+    queued = false;
+    if (settings.posts) {
+      for (const article of document.querySelectorAll('article')) {
+        if (article.parentElement?.closest('article')) continue;
+        try { processPost(article); } catch (err) { console.warn('[xshadow]', err); }
+      }
+    }
+    if (settings.profile) {
+      try { processProfile(); } catch (err) { console.warn('[xshadow]', err); }
+    }
+  }
+
+  /** settings changed: drop every notice and read again */
+  function refresh() {
+    for (const note of document.querySelectorAll('.xshadow-note')) note.remove();
+    posts = new WeakMap();
+    profile = { name: '', tries: 0, note: null, problems: null };
+    queueScan();
+  }
+
+  new MutationObserver(queueScan).observe(document, { childList: true, subtree: true });
+
+  // ── settings panel ───────────────────────────────────────────────────────
+  function isDark() {
+    const theme = document.documentElement.dataset.theme;
+    if (theme) return theme !== 'light';
+    const [r, g, b] = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
+    return r + g + b < 384;
+  }
+
+  // shared with the author's other userscripts (xembed, xsave, ...): opening one settings panel closes the others
+  const PANEL_EVENT = '13c37:settings-open';
+  let announcing = false;
+
+  function openSettings() {
+    if (document.querySelector('.xshadow-overlay')) return;
+    announcing = true;
+    document.dispatchEvent(new CustomEvent(PANEL_EVENT));
+    announcing = false;
+    const inputs = {};
+    const row = ([key, label, , hint]) => {
+      const input = h('input', { type: 'checkbox', role: 'switch', className: 'xshadow-switch' });
+      inputs[key] = input;
+      return h('label', { className: 'xshadow-row' }, h('span', { textContent: label }, hint && h('small', { textContent: hint })), input);
+    };
+    const fill = (values) => {
+      for (const [key, input] of Object.entries(inputs)) input.checked = values[key];
+    };
+    // changes save as they are made (switches act at once); see 13c37/xtweaks docs/settings-panel.md
+    let filling = true;
+    const save = () => {
+      if (filling) return;
+      for (const [key, input] of Object.entries(inputs)) settings[key] = input.checked;
+      GM_setValue('settings', { ...settings });
+      refresh();
+    };
+    const close = () => {
+      overlay.remove();
+      theme.disconnect();
+      clearTimeout(resetTimer);
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener(PANEL_EVENT, onOtherPanel);
+    };
+    const onOtherPanel = () => announcing || close();
+    // keep tab inside the dialog
+    const trapTab = (e) => {
+      const all = [...panel.querySelectorAll('a[href], button, input, select')].filter((el) => !el.disabled && el.offsetParent);
+      const first = all[0];
+      const last = all[all.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === panel)) (e.preventDefault(), last.focus());
+      else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') (e.stopPropagation(), close());
+      else if (e.key === 'Tab') trapTab(e);
+    };
+    // reset applies at once, so it asks twice
+    let resetTimer;
+    const resetLabel = 'reset to defaults';
+    const reset = h('button', { type: 'button', textContent: resetLabel, className: 'xshadow-link xshadow-reset', onclick: () => {
+      if (reset.textContent === resetLabel) {
+        reset.textContent = 'click again to reset';
+        resetTimer = setTimeout(() => (reset.textContent = resetLabel), 3000);
+        return;
+      }
+      clearTimeout(resetTimer);
+      reset.textContent = resetLabel;
+      filling = true;
+      fill(DEFAULTS);
+      filling = false;
+      save();
+    } });
+    const a = (href, textContent, title) => h('a', { href, textContent, title, target: '_blank', rel: 'noopener' });
+
+    const panel = h('div', { className: `xshadow-panel${isDark() ? ' xshadow-dark' : ''}`, role: 'dialog', ariaModal: 'true', tabIndex: -1 },
+      h('header', {},
+        h('h2', { id: 'xshadow-title' }, a('https://github.com/13c37/xshadow', 'xshadow', 'xshadow on github'),
+          h('span', { className: 'xshadow-version', textContent: `v${GM_info.script.version}` })),
+        h('button', { type: 'button', className: 'xshadow-x', ariaLabel: 'close', title: 'close', onclick: close })),
+      h('main', {}, ...FIELDS.map(([title, rows]) => h('section', {}, h('h3', { textContent: title }), ...rows.map(row)))),
+      h('footer', {},
+        h('div', { className: 'xshadow-credits' }, 'original idea: ',
+          a('https://github.com/Robot-Inventor/shadowban-scanner', 'shadowban scanner', 'shadowban scanner on github'), ' by ',
+          a('https://github.com/Robot-Inventor', 'robot-inventor', 'robot-inventor on github'), ' (mit)'),
+        reset,
+        h('span', { className: 'xshadow-by' }, 'maintained by ', a('https://github.com/13c37', '13c37', '13c37 on github'))));
+    panel.setAttribute('aria-labelledby', 'xshadow-title');
+    const overlay = h('div', { className: 'xshadow-overlay', onclick: (e) => { if (e.target === overlay) close(); } }, panel);
+    // follow x's theme while the panel is open: new x sets <html data-theme>, old x the body background
+    const theme = new MutationObserver(() => panel.classList.toggle('xshadow-dark', isDark()));
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+    overlay.addEventListener('change', save);
+    overlay.addEventListener('input', save);
+    fill(settings);
+    filling = false;
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener(PANEL_EVENT, onOtherPanel);
+    document.body.append(overlay);
+    panel.focus();
+  }
+
+  GM_registerMenuCommand('settings', openSettings);
+
+  GM_addStyle(`
+    .xshadow-note { box-sizing: border-box; display: flex; align-items: flex-start; gap: 6px; margin: 4px 0; color: rgb(0, 186, 124);
+      font: 13px/16px var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
+    .xshadow-note[data-state="bad"] { color: rgb(244, 33, 46); }
+    .xshadow-dot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: currentColor; }
+    .xshadow-overlay { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(91, 112, 131, .4);
+      font: 15px/1.35 var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
+    .xshadow-panel { color-scheme: light; --bg: #fff; --fg: #0f1419; --muted: #536471; --line: #cfd9de; --accent: var(--x-fg-brand, #1d9bf0);
+      position: relative; inset: auto; display: block; margin: 0; padding: 0; border: 0;
+      box-sizing: border-box; width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+      overflow: auto; overscroll-behavior: contain; outline: none;
+      background: var(--bg); color: var(--fg); border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); }
+    .xshadow-panel.xshadow-dark { color-scheme: dark; --bg: #000; --fg: #e7e9ea; --muted: #71767b; --line: #333639; box-shadow: 0 0 0 1px #333639, 0 8px 28px rgba(0, 0, 0, .5); }
+    .xshadow-panel * { box-sizing: border-box; font: inherit; color: inherit; }
+    /* solid bars: nothing see-through (13c37/xtweaks docs/settings-panel.md) */
+    .xshadow-panel header, .xshadow-panel footer { position: sticky; z-index: 1; display: flex; align-items: center; gap: 12px; background: var(--bg); }
+    .xshadow-panel header { top: 0; height: 53px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
+    .xshadow-panel footer { bottom: 0; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 12px 20px;
+      border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+    .xshadow-panel .xshadow-credits { flex: 1 0 100%; }
+    .xshadow-panel h2 { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0 auto 0 0; }
+    .xshadow-panel h2 a { font-size: 17px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .xshadow-panel h2 a:hover, .xshadow-by a:hover, .xshadow-credits a:hover { text-decoration: underline; }
+    .xshadow-version { color: var(--muted); font-size: 13px; }
+    .xshadow-panel .xshadow-by a, .xshadow-panel .xshadow-credits a { color: inherit; text-decoration: none; }
+    .xshadow-panel main { padding: 4px 20px 12px; }
+    .xshadow-panel h3 { margin: 14px 0 4px; font-size: 17px; font-weight: 800; }
+    .xshadow-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; cursor: pointer; }
+    .xshadow-row small { display: block; color: var(--muted); font-size: 13px; }
+    .xshadow-switch { appearance: none; flex: none; position: relative; width: 44px; height: 24px; margin: 0; border-radius: 12px;
+      background: var(--line); cursor: pointer; transition: background-color .2s; }
+    .xshadow-switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+      background: #fff; transition: transform .2s; }
+    .xshadow-switch:checked { background: var(--accent); }
+    .xshadow-switch:checked::before { transform: translateX(20px); }
+    .xshadow-panel button, .xshadow-link { border: 0; background: none; cursor: pointer; text-decoration: none; }
+    .xshadow-link { color: var(--muted) !important; font-size: 14px; }
+    .xshadow-link:hover { text-decoration: underline; }
+    .xshadow-panel footer .xshadow-reset { padding: 0; color: #f4212e !important; font-size: 13px; }
+    .xshadow-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* round icon button, the cross drawn in css: no svg markup for x's trusted types */
+    .xshadow-panel .xshadow-x { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; transition: background-color .2s; }
+    .xshadow-panel .xshadow-x:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+    .xshadow-x::before, .xshadow-x::after { content: ""; position: absolute; top: 17px; left: 9px; width: 18px; height: 2px; border-radius: 1px;
+      background: var(--fg); transform: rotate(45deg); }
+    .xshadow-x::after { transform: rotate(-45deg); }
+    /* small screens: fill the screen */
+    @media (max-width: 600px) {
+      .xshadow-overlay { place-items: stretch; }
+      .xshadow-panel { width: 100vw; max-height: none; height: 100vh; height: 100dvh; border-radius: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .xshadow-panel *, .xshadow-panel *::before { transition: none !important; } }
+  `);
+})();

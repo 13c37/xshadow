@@ -1,0 +1,67 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>x (old layout)</title>
+<style>
+body{margin:0;font:15px Arial,sans-serif;background:#fff;color:#0f1419}
+article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid #cfd9de}
+[role=group]{display:flex;justify-content:space-between;align-items:center;max-width:425px}
+[role=group] button{all:unset;display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center}
+[role=link]{display:block;border:1px solid #cfd9de;border-radius:12px;padding:6px;margin:6px 0}
+</style></head>
+<body><div id="react-root"><main role="main"><div id="profile"></div><div id="timeline"></div></main><div id="layers"></div></div>
+<script>
+// old client (#react-root, data-testid). react keeps its data on the dom nodes as __reactProps$... / __reactFiber$...
+// expandos; here they are plain objects shaped like the real ones (what shadowban scanner / twi-ext read):
+//  - post: the props of the action bar div[role=group][id]: children[1].props.retweetWithCommentLink.state.quotedStatus
+//    is the tweet (possibly_sensitive, possibly_sensitive_editable, mediaVisibilityResults, user{...})
+//  - profile: the fiber of [data-testid=UserName]: pendingProps.children[0].props.children[1].props.user
+// cases are the posts below; "where" says where the props sit (bar = the real path, wrapper = a moved path, none = no data).
+const user = (o = {}) => ({ screen_name: 'nasa', possibly_sensitive: false, has_graduated_access: true, profile_interstitial_type: '', withheld_in_countries: [], ...o });
+const POSTS = [
+  { id: '1001', tweet: { user: user() } },
+  { id: '1002', tweet: { user: user({ screen_name: 'sens', possibly_sensitive: true }) } },
+  { id: '1003', tweet: { user: user({ screen_name: 'media', profile_interstitial_type: 'sensitive_media' }) } },
+  { id: '1004', tweet: { user: user({ screen_name: 'offensive', profile_interstitial_type: 'offensive_profile_content' }) } },
+  { id: '1005', tweet: { user: user({ screen_name: 'withheld', withheld_in_countries: ['de', 'tr'] }) } },
+  { id: '1006', tweet: { user: user({ screen_name: 'limited', has_graduated_access: false }) } },
+  { id: '1007', tweet: { possibly_sensitive: true, possibly_sensitive_editable: true, user: user({ screen_name: 'psens' }) } },
+  { id: '1008', tweet: { possibly_sensitive: true, possibly_sensitive_editable: false, user: user({ screen_name: 'agerestricted' }) } },
+  { id: '1009', tweet: { mediaVisibilityResults: { blurred_image_interstitial: { opacity: 0.5 } }, user: user({ screen_name: 'blurred' }) } },
+  { id: '1010', where: 'wrapper', tweet: { user: user({ screen_name: 'moved' }) } },
+  { id: '1011', where: 'none', tweet: null },
+  { id: '1012', tweet: { user: null } },
+  { id: '1013', tweet: { possibly_sensitive: true, possibly_sensitive_editable: true, user: user({ screen_name: 'many', possibly_sensitive: true, withheld_in_countries: ['fr'], has_graduated_access: false }) } },
+  { id: '1014', tweet: { user: user({ screen_name: 'ok2', has_graduated_access: undefined, possibly_sensitive: null }) } },
+];
+const Q = new URLSearchParams(location.search);
+const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><g><path d="M3 3h18v18H3z"></path></g></svg>';
+const actions = (id) => `<div role="group" id="id__${id}" aria-label="1 reply, 2 reposts, 3 likes">
+  <div><button data-testid="reply">${icon}</button></div><div><button data-testid="retweet" aria-haspopup="menu">${icon}</button></div>
+  <div><button data-testid="like">${icon}</button></div><div><button aria-label="Share post" aria-haspopup="menu">${icon}</button></div></div>`;
+function addPost(p) {
+  const cell = document.createElement('div');
+  cell.dataset.testid = 'cellInnerDiv';
+  cell.innerHTML = `<article data-testid="tweet" tabindex="0" id="t${p.id}">
+    <div><a href="/${p.tweet?.user?.screen_name || 'nasa'}">@x</a> · <a href="/${p.tweet?.user?.screen_name || 'nasa'}/status/${p.id}"><time datetime="2026-12-01T00:00:00.000Z">dec 1</time></a></div>
+    <div><div data-testid="tweetText">post ${p.id}</div></div>
+    <div role="link" tabindex="0"><div data-testid="tweetText">quoted text</div></div>${actions(p.id)}</article>`;
+  document.getElementById('timeline').append(cell);
+  const article = cell.firstElementChild;
+  const bar = article.querySelector('[role=group]');
+  const set = (el, props) => { el['__reactProps$abc'] = props; };
+  if (p.where === 'wrapper') set(article.firstElementChild, { children: { props: { deep: [{ x: 1 }, { status: p.tweet }] } } });
+  else if (p.where !== 'none') set(bar, { children: [null, { props: { retweetWithCommentLink: { state: { quotedStatus: p.tweet } } } }] });
+  return article;
+}
+window.addPost = addPost;
+for (const p of POSTS) addPost(p);
+
+// profile header (?profile=bad: flagged account; the url path decides whose profile it is)
+const who = location.pathname.split('/')[1];
+if (['nasa', 'flagged', 'stale'].includes(who)) {
+  const u = who === 'flagged' ? user({ screen_name: 'flagged', possibly_sensitive: true, withheld_in_countries: ['de'] })
+    : who === 'stale' ? user({ screen_name: 'someoneelse' }) : user();
+  document.getElementById('profile').innerHTML = `<div data-testid="UserName"><div><span>@${who}</span></div></div><div><div data-testid="UserDescription">bio</div></div><div id="after">followers</div>`;
+  const name = document.querySelector('[data-testid=UserName]');
+  name['__reactFiber$abc'] = { pendingProps: { children: [{ props: { children: [null, { props: { user: u } }] } }, null] } };
+}
+window.__ready = true;
+</script></body></html>

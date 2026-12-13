@@ -1,0 +1,118 @@
+<!doctype html><html lang="en" dir="ltr" data-app-version="x-web-2026-12" data-theme="dark"><head><meta charset="utf-8"><title>x (x-web layout)</title>
+<script>if (new URLSearchParams(location.search).get('light')) document.documentElement.dataset.theme = 'light';</script>
+<style>
+:root,[data-theme=light]{--x-bg-primary:#fff;--x-fg-primary:#000;--x-fg-brand:#1d9bf0;--x-font-sans:TwitterChirp,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+:root[data-theme=dark]{--x-bg-primary:#000;--x-fg-primary:#fff}
+body{margin:0;font:15px Arial,sans-serif;background:var(--x-bg-primary);color:var(--x-fg-primary)}
+article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid #333}
+article article{width:auto}
+[role=group]{display:flex;gap:20px;align-items:center}
+[role=group] button{all:unset;display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center}
+</style></head>
+<body><main><div id="profile"></div><div id="timeline"></div></main>
+<script>
+// x-web client, modelled on x.com in dec 2026: no #react-root, no data-testid, <html data-app-version>. posts are relay
+// fragment refs: from an article's __reactFiber$... go up .return; one fiber's props have tweet: { __id }, another has a
+// context (dependencies.firstContext chain) whose value has environment.getStore() -> store.getSource().get(id) -> record.
+// records link to each other with { __ref: id }: Tweet -> core -> user_results -> result (User) -> core (screen_name),
+// profile_metadata (profile_interstitial_type), legacy (withheld_in_countries); Tweet -> legacy (possibly_sensitive).
+const records = {};
+const ref = (id) => ({ __ref: id });
+const put = (id, rec) => { records[id] = rec; return ref(id); };
+const source = { get: (id) => records[id] ?? null, getRecordIDs: () => Object.keys(records) };
+const environment = { getStore: () => ({ getSource: () => source }) };
+
+function makeUser(key, o = {}) {
+  const u = { screen_name: key, possibly_sensitive: false, has_graduated_access: true, interstitial: '', withheld: [], ...o };
+  const rec = { __id: `U-${key}`, __typename: 'User', rest_id: `r-${key}`, possibly_sensitive: u.possibly_sensitive,
+    core: put(`U-${key}:core`, { screen_name: u.screen_name }),
+    profile_metadata: put(`U-${key}:meta`, { __typename: 'UserProfileMetadata', profile_interstitial_type: u.interstitial }),
+    legacy: put(`U-${key}:legacy`, { __typename: 'ApiUser', withheld_in_countries: u.withheld }) };
+  if (u.has_graduated_access !== undefined) rec.has_graduated_access = u.has_graduated_access;
+  put(`U-${key}`, rec);
+  return `U-${key}`;
+}
+function makeTweet(id, userId, o = {}) {
+  const legacy = { __typename: 'LegacyTweet' };
+  if (o.possibly_sensitive !== undefined) legacy.possibly_sensitive = o.possibly_sensitive;
+  if (o.editable !== undefined) legacy.possibly_sensitive_editable = o.editable;
+  const rec = { __id: `T-${id}`, __typename: 'Tweet', rest_id: id, legacy: put(`T-${id}:legacy`, legacy) };
+  // relay stores fields that take arguments as name(args): both shapes are read
+  rec[o.args ? 'core({"x":1})' : 'core'] = put(`T-${id}:core`, { 'user_results': put(`T-${id}:ur`, { result: ref(userId) }) });
+  put(`T-${id}`, rec);
+  return `T-${id}`;
+}
+
+// a fiber chain like react's: article fiber -> (a few wrappers, one with the tweet prop) -> (one with a context chain)
+function fibers(tweetId, o = {}) {
+  const ctxValue = o.envIsValue ? environment : { environment };
+  const top = { memoizedProps: {}, dependencies: { firstContext: { memoizedValue: { theme: 1 }, next: { memoizedValue: ctxValue, next: null } } }, return: null };
+  const wrapper = { memoizedProps: { tweet: { __id: tweetId, __fragments: {} } }, return: top };
+  return { memoizedProps: { className: 'x' }, return: { memoizedProps: {}, return: wrapper } };
+}
+
+const USERS = {
+  clean: makeUser('nasa'),
+  sens: makeUser('sens', { possibly_sensitive: true }),
+  media: makeUser('media', { interstitial: 'sensitive_media' }),
+  offensive: makeUser('offensive', { interstitial: 'offensive_profile_content' }),
+  withheld: makeUser('withheld', { withheld: ['de', 'tr'] }),
+  limited: makeUser('limited', { has_graduated_access: false }),
+  nograd: makeUser('ok2', { has_graduated_access: undefined }),
+  many: makeUser('many', { possibly_sensitive: true, withheld: ['fr'], has_graduated_access: false }),
+  carol: makeUser('carol', { possibly_sensitive: true }),
+};
+const POSTS = [
+  { id: '1001', tweet: makeTweet('1001', USERS.clean) },
+  { id: '1002', tweet: makeTweet('1002', USERS.sens) },
+  { id: '1003', tweet: makeTweet('1003', USERS.media) },
+  { id: '1004', tweet: makeTweet('1004', USERS.offensive) },
+  { id: '1005', tweet: makeTweet('1005', USERS.withheld) },
+  { id: '1006', tweet: makeTweet('1006', USERS.limited) },
+  { id: '1007', tweet: makeTweet('1007', USERS.clean, { possibly_sensitive: true }) },
+  // age restriction needs possibly_sensitive_editable, which the real store doesn't have (see docs/detection.md)
+  { id: '1008', tweet: makeTweet('1008', USERS.clean, { possibly_sensitive: true, editable: false }) },
+  { id: '1009', tweet: makeTweet('1009', USERS.clean, { possibly_sensitive: false }), envIsValue: true },
+  { id: '1010', tweet: makeTweet('1010', USERS.clean, { args: true }) },
+  { id: '1011', tweet: 'T-missing' },
+  { id: '1012', tweet: null },
+  { id: '1013', tweet: makeTweet('1013', USERS.many, { possibly_sensitive: true }) },
+  { id: '1014', tweet: makeTweet('1014', USERS.nograd) },
+  // a repost: the nearest fragment is the repost wrapper (other id), the shown post is 1015: the one matching the link wins
+  { id: '1015', tweet: makeTweet('1015', USERS.sens), outer: makeTweet('9015', USERS.clean) },
+];
+const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z"></path></svg>';
+const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes"><div data-engagement-action="reply"><button>${icon}</button></div>
+  <div data-engagement-action="like"><button>${icon}</button></div><div><button data-engagement-action="share" aria-label="Share" aria-haspopup="menu">${icon}</button></div></div>`;
+function addPost(p) {
+  const wrap = document.createElement('div');
+  wrap.setAttribute('role', 'link');
+  wrap.dataset.href = `/nasa/status/${p.id}`;
+  wrap.innerHTML = `<article id="t${p.id}"><div><span>@x</span> · <a href="/nasa/status/${p.id}"><time>dec 1</time></a></div>
+    <p>post ${p.id}</p><div role="link" data-slot="embedded-tweet-frame"><article id="q${p.id}"><p>quoted</p></article></div>${actions()}</article>`;
+  document.getElementById('timeline').append(wrap);
+  const article = wrap.firstElementChild;
+  if (p.tweet !== null) {
+    let chain = fibers(p.tweet, p);
+    if (p.outer) chain.return.return = { memoizedProps: { tweet: { __id: p.outer } }, return: chain.return.return };
+    article['__reactFiber$abc'] = chain;
+    // the quoted post's own article has its own tweet prop: it is not scanned (nested articles are skipped)
+    wrap.querySelector('article article')['__reactFiber$abc'] = fibers(POSTS[1].tweet);
+  }
+  return article;
+}
+window.addPost = addPost;
+for (const p of POSTS) addPost(p);
+
+// profile (url path): /nasa has the user fragment on the way up from the h1, /carol only the store (looked up by screen name)
+const who = location.pathname.split('/')[1];
+if (['nasa', 'carol'].includes(who)) {
+  document.getElementById('profile').innerHTML = `<div><h1>${who}</h1><div id="bio">bio</div></div><div id="stats"><a href="/${who}/following">1 following</a></div>`;
+  const chain = fibers('T-none');
+  chain.return.return.memoizedProps = who === 'nasa' ? { user: { __id: 'U-nasa', __fragments: { profileInterstitialGate_user: {} } } } : {};
+  document.querySelector('main h1')['__reactFiber$abc'] = chain;
+  // a profile whose account is flagged: change nasa's record
+  if (new URLSearchParams(location.search).get('flag')) records['U-nasa'].possibly_sensitive = true;
+}
+window.__ready = true;
+</script></body></html>

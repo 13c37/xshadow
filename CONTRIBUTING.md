@@ -1,0 +1,57 @@
+# contributing
+
+userscript that shows under x's posts and profiles whether the account or the post is flagged (a rewrite of the shadowban scanner extension); usage, settings and changelog in [README.md](README.md), how the data is read in [docs/detection.md](docs/detection.md).
+
+## git and prs
+
+- work on a branch, open a pr, squash-merge it (title = pr title), then delete the branch.
+- ci (`.github/workflows/tests.yml`) runs `node --check` and the playwright suite on every pr, plus actionlint on the workflows. merge only when it is green.
+- pin actions to a commit sha with the version as a comment (`uses: actions/checkout@<sha> # v7.0.1`).
+- lasting decisions go into this file or `docs/` in the same pr that makes them.
+
+## writing style: lowercase only
+
+everything written in this repo is lowercase: commit messages, pr titles and bodies, issue and review comments, readmes and other docs, headings.
+- this includes names and acronyms: x, twitter, github, ci, pr.
+- keep the original case only where changing it would break something: code, identifiers, file names and paths, commands, env vars, urls, and anything inside `backticks` or code blocks.
+- commits: conventional commits, lowercase subject, e.g. `fix(detect): read the user on the new client`.
+
+## repo-specific rules
+
+### tests
+
+- run `python tests/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
+- a bug fix comes with a check that fails without it; new behaviour comes with checks. the fixtures copy how x builds its data and pages: when x changes them, change the fixture first.
+- the suite cannot see the real x: check user-facing changes in the real browser on both layouts before merging.
+
+### releases
+
+- every user-facing change bumps `@version` in the userscript header and adds a `### <version>` entry under `## changelog` in [README.md](README.md), in the same commit. userscript managers update from the raw github url (`@updateURL`), so a merge to `main` is a release.
+- the changelog lists user-facing changes only, in plain words.
+- `.github/workflows/release.yml` turns a new `@version` on `main` into tag `v<version>` and a github release with that changelog entry as notes and the script attached. never tag or release by hand.
+
+### greasy fork
+
+not published yet. when it is: sync the script and `GREASYFORK.md` from the raw github urls like the sibling repos, and add the install link to the readme and `release.yml`.
+
+### credit
+
+the idea and the rules come from [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) (mit, robot-inventor). keep the credit in the readme, the license and the panel's credits line; if more of its logic is reused, keep its copyright notice.
+
+### detection
+
+what x exposes changes. a field that is missing is "no data", never "no problem" and never an error; the script shows nothing rather than guess. record what was verified on the real client in `docs/detection.md`.
+
+### x's two layouts
+
+x serves the old react native client (`#react-root`, `data-testid`) or the new one (x-web: `<html data-app-version>`, no `data-testid`). both must keep working. notes and selectors: twOpenOriginalImage's [docs/x-new-ui-notes.md](https://github.com/13c37/twOpenOriginalImage/blob/main/docs/x-new-ui-notes.md).
+
+### testing setup
+
+maintainer: violentmonkey on helium (chromium, windows), dark and light themes.
+
+### related
+
+- [xembed](https://github.com/13c37/xembed), [xsave](https://github.com/13c37/xsave), [twOpenOriginalImage](https://github.com/13c37/twOpenOriginalImage) and [xtweaks](https://github.com/13c37/xtweaks) are the sibling scripts. users run them together, so none may break another.
+- they talk through one document event, `13c37:settings-open`: opening one settings panel closes the others. the name is a contract; change it in all scripts in the same release.
+- the settings panel follows the shared layout in [xtweaks docs/settings-panel.md](https://github.com/13c37/xtweaks/blob/main/docs/settings-panel.md); change it there first, then in every script.

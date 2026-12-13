@@ -1,0 +1,37 @@
+# detection
+
+xshadow reads what x's own web app already holds in memory for each post and profile. it makes no requests. the rules follow [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) (mit, robot-inventor); the code is new.
+
+## what counts as a problem
+
+| shown | rule |
+|---|---|
+| account flagged as sensitive (possible shadowban) | `user.possibly_sensitive` |
+| profile marked as sensitive media / offensive | `profile_interstitial_type` is `sensitive_media` / `offensive_profile_content` |
+| account withheld in de, tr | `withheld_in_countries` is not empty |
+| new or limited account | `has_graduated_access === false` (a missing value counts as fine, like the original) |
+| post marked as sensitive | `tweet.possibly_sensitive` |
+| post age restricted | `possibly_sensitive && possibly_sensitive_editable === false`, or a blurred image interstitial (old client only) |
+
+no data, or data of an unexpected shape, shows nothing. the original warns that the account-level flags can have false positives and false negatives; they are a hint.
+
+## old client (`#react-root`, `data-testid`)
+
+react keeps props on dom nodes as `__reactProps$…`. for a post (`article[data-testid=tweet]`) the tweet sits in the props of the action bar `div[role=group][id]`: `children[1].props.retweetWithCommentLink.state.quotedStatus`. if x moves it, the script searches the props of the bar, its ancestors and the article's wrappers (bounded depth) for an object with a `user` that has the account fields. the profile reads the fiber of `[data-testid=UserName]` (`children[0].props.children[1].props.user`) and only trusts it when its `screen_name` matches the url.
+
+## new client (x-web: `<html data-app-version>`, no `#react-root`)
+
+posts are relay fragment refs, not data. from an `article` the script takes its `__reactFiber$…` and walks `.return`:
+
+1. a fiber's props hold `tweet: { __id }`. the fragment whose record has the `rest_id` of the article's own status link wins (reposts carry an outer fragment).
+2. a fiber's context list (`dependencies.firstContext`, linked by `.next`) holds a value with `environment.getStore` (or `getStore` itself): the relay environment.
+3. `environment.getStore().getSource().get(id)` is the record. links are `{ __ref: id }`: tweet `core` → `user_results` → `result` (user). field names can carry arguments (`name(args)`), which are matched by prefix.
+
+fields found on the real client (checked on x.com, 13 dec 2026): `User.possibly_sensitive`, `User.has_graduated_access`, `UserProfileMetadata.profile_interstitial_type`, `ApiUser.withheld_in_countries`, `LegacyTweet.possibly_sensitive`. profile: a `user` prop with `__id` on the way up from `main h1`; if there is none, the store is searched for the user with the url's screen name.
+
+## verified and not
+
+- verified on real x (dec 2026): the new client's fiber and store path and the field list above, read in a logged-in session.
+- not available on the new client: `possibly_sensitive_editable` and the media visibility data, so "post age restricted" can only show on the old client. the media-level flags the store has (`sensitive_media_warning`) are not used: the original does not use them and their meaning is unverified.
+- not verified on the real page: where the notice sits on the new client (before the action bar for posts, below the `/<name>/following` row for profiles); the tests only check the simulated pages.
+- the old client was not checked live, its paths come from the original and from twi-ext, which reads the same props.
