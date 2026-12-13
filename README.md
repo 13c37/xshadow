@@ -28,6 +28,8 @@ open x. every post gets its notice under the text, profiles get one under the he
 
 settings: userscript manager menu on x.com → **settings**. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
 
+<img src="docs/settings.webp" alt="the xshadow settings panel" width="360">
+
 settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, your own posts and profile always show the notice.
 
 | setting | default | what it does |
