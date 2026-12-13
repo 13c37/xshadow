@@ -8,6 +8,8 @@ a rewrite as a userscript of the shadowban scanner extension by robot-inventor (
 - open x, the notices are there
 - settings: userscript manager menu → **settings** (per place: your own and other people's posts and profiles, and whether to also show "no problems found")
 
+<img src="https://raw.githubusercontent.com/13c37/xshadow/main/docs/settings.webp" alt="the xshadow settings panel" width="360">
+
 the flags are x's own account-level signs and can be wrong in both directions: a hint, not a verdict.
 
 source, changelog & bug reports: [github.com/13c37/xshadow](https://github.com/13c37/xshadow)
