@@ -37,7 +37,7 @@
   // ── settings ─────────────────────────────────────────────────────────────
   // per place (posts, profiles): your own, other people's, and whether to also show "no problems found"
   const DEFAULTS = {
-    postsOwn: true, postsOthers: false, postsClean: false,
+    postsOwn: false, postsOthers: false, postsClean: false,
     profileOwn: true, profileOthers: true, profileClean: false,
   };
 
@@ -623,10 +623,10 @@
   GM_registerMenuCommand('settings', openSettings);
 
   GM_addStyle(`
-    .xshadow-note { box-sizing: border-box; display: flex; align-items: flex-start; gap: 6px; margin: 4px 0; color: rgb(0, 186, 124);
+    .xshadow-note { box-sizing: border-box; display: flex; align-items: flex-start; gap: 6px; margin: 4px 0; color: rgb(113, 118, 123); --xshadow-state: rgb(0, 186, 124);
       font: 13px/16px var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
-    .xshadow-note[data-state="bad"] { color: rgb(244, 33, 46); }
-    .xshadow-dot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: currentColor; }
+    .xshadow-note[data-state="bad"] { --xshadow-state: rgb(244, 33, 46); }
+    .xshadow-dot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--xshadow-state); opacity: .7; }
     .xshadow-overlay { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(91, 112, 131, .4);
       font: 15px/1.35 var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
     .xshadow-panel { color-scheme: light; --bg: #fff; --fg: #0f1419; --muted: #536471; --line: #cfd9de; --accent: var(--x-fg-brand, #1d9bf0);

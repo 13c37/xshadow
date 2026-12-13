@@ -43,7 +43,7 @@ def cfg(**kw): return 'cfg=' + urllib.parse.quote(json.dumps(kw))
 # every place on: the problem checks below look at all posts, not only the maintainer's defaults
 ALL = cfg(postsOwn=True, postsOthers=True, postsClean=True, profileOwn=True, profileOthers=True, profileClean=True)
 KEYS = ['postsOwn', 'postsOthers', 'postsClean', 'profileOwn', 'profileOthers', 'profileClean']
-DEFAULTS = {'postsOwn': True, 'postsOthers': False, 'postsClean': False, 'profileOwn': True, 'profileOthers': True, 'profileClean': False}
+DEFAULTS = {'postsOwn': False, 'postsOthers': False, 'postsClean': False, 'profileOwn': True, 'profileOthers': True, 'profileClean': False}
 
 async def setup(p, layout='old', path='/home', query='', copies=1):
     b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
@@ -186,12 +186,12 @@ async def places(p, layout):
         return got, st['errs']
 
     got, errs = await posts('')
-    check(f'{T}22 defaults, posts: only your own posts, and only the one with a problem', shown(got) == {'1017'} and got['1017'] == bad(PSENS), (shown(got), errs))
-    got, _ = await posts('?' + cfg(postsOthers=True))
+    check(f'{T}22 defaults, posts: no post notices (own and others off)', not shown(got) and not errs, (shown(got), errs))
+    got, _ = await posts('?' + cfg(postsOwn=True, postsOthers=True))
     check(f'{T}23 other people\'s posts on: every problem shows, no green notice', shown(got) == reds | {'1017'} and not greens(got), sorted(shown(got) ^ (reds | {'1017'})))
     got, _ = await posts('?' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
     check(f'{T}24 own posts off, others + no-problem on: everything but your own posts', shown(got) == set(full) - {'1011', '1012', '1016', '1017'}, sorted(set(full) - shown(got)))
-    got, _ = await posts('?' + cfg(postsClean=True))
+    got, _ = await posts('?' + cfg(postsOwn=True, postsClean=True))
     check(f'{T}25 no-problem on, others off: your clean post gets the green notice too, the others stay hidden', shown(got) == {'1016', '1017'} and got['1016'] == OK and got['1017'] == bad(PSENS), shown(got))
     got, _ = await posts('?' + cfg(postsOwn=False, postsOthers=False, postsClean=True))
     check(f'{T}26 own and others off: no post notice at all', not shown(got), shown(got))
@@ -199,7 +199,7 @@ async def places(p, layout):
     check(f'{T}27 all post switches on: all posts, green for clean ones', got == {k: v for k, v in full.items()} | {k: v for k, v in got.items() if k not in full}, {k: v for k, v in got.items() if full.get(k) != v})
 
     # your own account flagged: all your posts and the profile show, with the no-problem switches off (the defaults here)
-    got, _ = await posts('?meflag=1')
+    got, _ = await posts('?meflag=1&' + cfg(postsOwn=True))
     check(f'{T}28 own account flagged: your clean post shows the problem although "no problem" is off; others stay hidden', shown(got) == {'1016', '1017'} and got['1016'] == bad(FLAG) and got['1017'] == bad(FLAG, PSENS), (got['1016'], got['1017']))
     got, _ = await posts('?meflag=1&' + cfg(postsOwn=False))
     check(f'{T}29 own account flagged but own posts off: nothing', not shown(got), shown(got))
@@ -210,7 +210,7 @@ async def places(p, layout):
     got, _ = await posts('?nolog=1&' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
     check(f'{T}31 viewer unknown: your posts count as other people\'s', {'1016', '1017'} <= shown(got), shown(got))
     if layout == 'new':
-        got, _ = await posts('?nonav=1')
+        got, _ = await posts('?nonav=1&' + cfg(postsOwn=True))
         check(f'{T}32 viewer found in the relay store (Viewer -> user_results -> result) when the nav has no profile link', shown(got) == {'1017'}, shown(got))
         got, _ = await posts('?nonav=1&nolog=1&' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
         check(f'{T}32b no nav link and no Viewer record: unknown', {'1016', '1017'} <= shown(got), shown(got))
@@ -334,7 +334,6 @@ async def settings(p):
     await pg.wait_for_timeout(200)
     got = await ev(pg, NOTES)
     check('S8b settings: no-problem on makes the green notices appear', got['1001'] == OK, got['1001'])
-    await pg.click('.xshadow-overlay input[data-key=postsOwn]')
     await pg.click('.xshadow-overlay input[data-key=postsOthers]')
     await pg.wait_for_timeout(200)
     got = await ev(pg, NOTES)
@@ -350,8 +349,8 @@ async def settings(p):
     got = await ev(pg, panel)
     stored = await ev(pg, "() => JSON.parse(localStorage.getItem('gm:settings'))")
     notes = await ev(pg, NOTES)
-    check('S11 settings: reset asks once more, then refills the form, stores the defaults and notices are back',
-          first == ['click again to reset', {**defaults, 'postsOwn': False, 'postsClean': True, 'postsOthers': False}] and {k: got[k] for k in defaults} == defaults and stored == defaults and notes['1017'] == bad(PSENS),
+    check('S11 settings: reset asks once more, then refills the form, stores the defaults and the post notices follow them',
+          first == ['click again to reset', {**defaults, 'postsOwn': False, 'postsClean': True, 'postsOthers': False}] and {k: got[k] for k in defaults} == defaults and stored == defaults and notes['1017'] == NONE,
           (first, got, stored))
     await pg.click('.xshadow-overlay .xshadow-x'); await pg.wait_for_timeout(50)
     await goto(pg, 'https://x.com/home?light=1')
