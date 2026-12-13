@@ -32,7 +32,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### greasy fork
 
-not published yet. when it is: sync the script and `GREASYFORK.md` from the raw github urls like the sibling repos, and add the install link to the readme and `release.yml`.
+published as [script 610610](https://greasyfork.org/en/scripts/610610-xshadow). it syncs automatically from `https://raw.githubusercontent.com/13c37/xshadow/main/xshadow.user.js`, so a merged version bump reaches greasy fork without manual steps. the additional info syncs from `https://raw.githubusercontent.com/13c37/xshadow/main/GREASYFORK.md`; update that file when user-facing text changes. the push webhook syncs both files on every push to `main`, so a change to `GREASYFORK.md` alone needs no version bump.
 
 ### credit
 
