@@ -50,6 +50,10 @@ settings are per place, as in the original: **your own** and **other people's**,
 
 ## changelog
 
+### 0.2.3
+
+- shorter, lowercase script description.
+
 ### 0.2.2
 
 - the profile notice is one line right under the @handle, above the bio
