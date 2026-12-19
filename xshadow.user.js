@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.2.2
-// @description  Shows under every post and on profiles on x.com whether the account or the post is flagged (shadowban signs: sensitive flag, limited account, withheld, age restriction). Works on the old and the new x-web layout.
+// @version      0.2.3
+// @description  shadowban signs on x (twitter) posts and profiles · sensitive, limited, withheld, age restricted · nothing sent anywhere · old and new x layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xshadow
