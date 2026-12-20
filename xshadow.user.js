@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.2.3
-// @description  shadowban signs on x (twitter) posts and profiles · sensitive, limited, withheld, age restricted · nothing sent anywhere · old and new x layout
+// @version      0.2.4
+// @description  see shadowban and sensitive flags on x (twitter) posts and profiles · old and new layout
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/xshadow
