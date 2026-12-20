@@ -4,7 +4,7 @@
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610610?label=installs)](https://greasyfork.org/en/scripts/610610-xshadow)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-shows under every post and on every profile on x (twitter) whether the account or the post is flagged: a small green **no problems found**, or a red list of what x has marked. works on the new x layout (x-web) and the old one.
+shows on x (twitter) profiles, and under posts if you turn that on, whether the account or the post is flagged: a short notice with a red dot lists what x has marked. a green **no problems found** is optional. works on the new x layout (x-web) and the old one.
 
 a rewrite as a userscript of the browser extension [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) by robot-inventor (mit), which stopped working on x's new web client.
 
@@ -24,11 +24,11 @@ updates arrive automatically through your userscript manager.
 
 ## usage
 
-open x. every post gets its notice under the text, profiles get one under the header. how the data is read, and what is and isn't verified: [docs/detection.md](docs/detection.md).
+open x. a flagged profile shows its notice right under the @handle. notices on posts are off by default: turn them on in the settings, for your own posts, other people's or both. how the data is read, and what is and isn't verified: [docs/detection.md](docs/detection.md).
 
 settings: userscript manager menu on x.com → **settings**. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
 
-settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, your own posts and profile always show the notice.
+settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, that counts as a problem on all your own posts and your profile, so they show the notice wherever their switch is on.
 
 | setting | default | what it does |
 |---|---|---|
@@ -43,8 +43,8 @@ settings are per place, as in the original: **your own** and **other people's**,
 
 ## troubleshooting
 
-- **no notices at all**: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
-- **no notice on some posts**: x did not hand over the data for that post (ads, some embedded cards). the script shows nothing rather than guess.
+- **no notices at all**: with the default settings that is normal: only flagged profiles show one. to test the script, turn on **also when there's no problem** for profiles and open a profile. still nothing: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
+- **no notice on some posts**: by default posts show none, and once turned on, only those with a problem (see the settings above). otherwise x did not hand over the data for that post (ads, some embedded cards): the script shows nothing rather than guess.
 - **a red notice, but the account is fine** (or the other way round): the flags are x's own account-level signs, and as the original shadowban scanner says, they can give false positives and false negatives. they are a hint, not a verdict.
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
