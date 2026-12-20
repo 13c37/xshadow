@@ -1,11 +1,12 @@
-**shows under every post and on profiles whether the account or the post is flagged on x.** a small green "no problems found", or a red list: account flagged as sensitive, profile marked sensitive or offensive, withheld in countries, new or limited account, post marked as sensitive, post age restricted.
+**shows on profiles, and under posts if you turn that on, whether the account or the post is flagged on x.** a short notice with a red dot lists what x has marked: account flagged as sensitive, profile marked sensitive or offensive, withheld in countries, new or limited account, post marked as sensitive, post age restricted.
 
 **works on the new x layout** (x-web) **and the old one.** everything is read from data x already loaded, nothing is sent anywhere.
 
 a rewrite as a userscript of the shadowban scanner extension by robot-inventor (mit), which stopped working on x's new web client.
 
 ### usage
-- open x, the notices are there
+- open x: a flagged profile shows its notice right under the @handle
+- notices on posts and the green "no problems found" are off by default, turn them on in the settings
 - settings: userscript manager menu → **settings** (per place: your own and other people's posts and profiles, and whether to also show "no problems found")
 
 the flags are x's own account-level signs and can be wrong in both directions: a hint, not a verdict.

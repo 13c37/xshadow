@@ -41,5 +41,5 @@ the settings tell your own posts and profile from other people's, so the script 
 - verified on real x (dec 2026): the new client's fiber and store path and the field list above, read in a logged-in session.
 - not available on the new client: `possibly_sensitive_editable` and the media visibility data, so "post age restricted" can only show on the old client. the media-level flags the store has (`sensitive_media_warning`) are not used: the original does not use them and their meaning is unverified.
 - not verified on the real x: how the logged-in user is found. the nav link's `aria-label` and the `Viewer` record (and its link to the user) are modelled on the fixtures, not read from a live session.
-- not verified on the real page: where the notice sits on the new client (before the action bar for posts, below the `/<name>/following` row for profiles); the tests only check the simulated pages.
+- not verified on the real page: where the notice sits on the new client (before the action bar for posts, right under the @handle for profiles, or under the `/<name>/following` row if x draws no handle); the tests only check the simulated pages.
 - the old client was not checked live, its paths come from the original and from twi-ext, which reads the same props.
