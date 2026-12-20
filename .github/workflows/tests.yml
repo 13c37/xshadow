@@ -25,6 +25,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: node --check xshadow.user.js
       - run: python tests/suite.py
+      - run: python tests/nav_suite.py
 
   actionlint:
     runs-on: ubuntu-latest
