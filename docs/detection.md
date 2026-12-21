@@ -19,7 +19,7 @@ no data, or data of an unexpected shape, shows nothing. the original warns that 
 
 react keeps props on dom nodes as `__reactProps$…`. for a post (`article[data-testid=tweet]`) the tweet sits in the props of the action bar `div[role=group][id]`: `children[1].props.retweetWithCommentLink.state.quotedStatus`. if x moves it, the script searches the props of the bar, its ancestors and the article's wrappers (bounded depth) for an object with a `user` that has the account fields. the profile reads the fiber of `[data-testid=UserName]` (`children[0].props.children[1].props.user`) and only trusts it when its `screen_name` matches the url.
 
-## new client (x-web: `<html data-app-version>`, no `#react-root`)
+## new client (x-web: entry script `x-web/entry-client*.js`, no `#react-root`)
 
 posts are relay fragment refs, not data. from an `article` the script takes its `__reactFiber$…` and walks `.return`:
 
