@@ -26,7 +26,7 @@ updates arrive automatically through your userscript manager.
 
 open x. a flagged profile shows its notice right under the @handle. notices on posts are off by default: turn them on in the settings, for your own posts, other people's or both. how the data is read, and what is and isn't verified: [docs/detection.md](docs/detection.md).
 
-settings: userscript manager menu on x.com → **settings**. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
+settings: **scripts** in x's left nav, right above more (or the userscript manager menu → **settings**). with more than one 13c37 script installed, **scripts** lists them and each opens its own panel. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
 
 settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, that counts as a problem on all your own posts and your profile, so they show the notice wherever their switch is on.
 
@@ -49,6 +49,10 @@ settings are per place, as in the original: **your own** and **other people's**,
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.2.5
+
+- settings open from **scripts** in x's left nav, right above more. with more than one 13c37 script installed, it lists them and each opens its own panel. the userscript manager menu still works.
 
 ### 0.2.4
 
