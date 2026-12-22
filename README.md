@@ -16,6 +16,7 @@ a rewrite as a userscript of the browser extension [shadowban scanner](https://g
 - **withheld**: the account is withheld in the listed countries
 - **new or limited account**: x has not given the account full access yet
 - **post marked as sensitive** and **post age restricted** (age restriction only where x exposes the data, see [docs/detection.md](docs/detection.md))
+- **reply ranked low**: on a post's page, x sorted the reply into its **show probable spam** or possibly offensive section at the end
 - **everything is read from data x already loaded**: no extra requests, nothing is sent anywhere
 
 ## install
@@ -52,9 +53,17 @@ settings are per place, as in the original: **your own** and **other people's**,
 - **no notices at all**: with the default settings that is normal: only flagged profiles show one. to test the script, turn on **also when there's no problem** for profiles and open a profile. still nothing: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
 - **no notice on some posts**: by default posts show none, and once turned on, only those with a problem (see the settings above). otherwise x did not hand over the data for that post (ads, some embedded cards): the script shows nothing rather than guess. that is also why **no problems found** is rare on timelines of the new layout: x sends the author's account data only with their profile, see [docs/detection.md](docs/detection.md).
 - **a red notice, but the account is fine** (or the other way round): the flags are x's own account-level signs, and as the original shadowban scanner says, they can give false positives and false negatives. they are a hint, not a verdict.
+- **"reply ranked low by x"**: that is where x put this reply under this one post, for you. it is not an account flag, and the same person's other replies can rank normally.
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.3.0
+
+- new: with the notice on for posts, a reply that x moved to the end of the replies (behind **show probable spam**, or marked possibly offensive) says "reply ranked low by x". read from what x already loaded, like the rest
+- fix: the profile notice was missing on the reposts tab
+- fix: a profile behind a warning of a type the script didn't know showed "no problems found"; it now names the warning
+- fix: no more "no problems found" when x sends the account's sensitive flag empty
 
 ### 0.2.7
 

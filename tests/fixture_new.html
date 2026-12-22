@@ -44,11 +44,20 @@ function makeTweet(id, userId, o = {}) {
   return `T-${id}`;
 }
 
+function makeItem(tweetId, section) {
+  const details = put(`I-${tweetId}:cd`, { __typename: 'TimelineConversationDetails', conversation_section: section });
+  const info = put(`I-${tweetId}:info`, { __typename: 'TimelineClientEventInfo', details: put(`I-${tweetId}:d`, { __typename: 'TimelineClientEventDetails', conversation_details: details }) });
+  put(`I-${tweetId}`, { __typename: 'TimelineTimelineItem', client_event_info: info });
+  return `I-${tweetId}`;
+}
+
 // a fiber chain like react's: article fiber -> (a few wrappers, one with the tweet prop) -> (one with a context chain)
 function fibers(tweetId, o = {}) {
   const ctxValue = o.envIsValue ? environment : { environment };
   const top = { memoizedProps: {}, dependencies: { firstContext: { memoizedValue: { theme: 1 }, next: { memoizedValue: ctxValue, next: null } } }, return: null };
-  const wrapper = { memoizedProps: { tweet: { __id: tweetId, __fragments: {} } }, return: top };
+  // a reply on a post's page: a fiber above the tweet holds its timeline item, which says how x ranked it (checked on x.com, 22 dec 2026)
+  const item = { memoizedProps: o.section ? { item: { __id: makeItem(tweetId, o.section), __fragments: {} } } : {}, return: top };
+  const wrapper = { memoizedProps: { tweet: { __id: tweetId, __fragments: {} } }, return: item };
   return { memoizedProps: { className: 'x' }, return: { memoizedProps: {}, return: wrapper } };
 }
 
@@ -62,6 +71,8 @@ const USERS = {
   nograd: makeUser('ok2', { has_graduated_access: undefined }),
   many: makeUser('many', { possibly_sensitive: true, withheld: ['fr'], has_graduated_access: false }),
   carol: makeUser('carol', { possibly_sensitive: true }),
+  odd: makeUser('odd', { interstitial: 'fake_account' }),
+  unsure: makeUser('unsure', { possibly_sensitive: null }),
   me: makeUser('me', { possibly_sensitive: Q.get('meflag') === '1' }),
 };
 const POSTS = [
@@ -85,6 +96,13 @@ const POSTS = [
   // the logged-in user's own posts: clean, and a sensitive post (?meflag=1 flags the account itself)
   { id: '1016', tweet: makeTweet('1016', USERS.me) },
   { id: '1017', tweet: makeTweet('1017', USERS.me, { possibly_sensitive: true }) },
+  // replies on a post's page, by the section x put them in
+  { id: '1018', tweet: makeTweet('1018', USERS.clean), section: 'LowQuality' },
+  { id: '1019', tweet: makeTweet('1019', USERS.clean), section: 'AbusiveQuality' },
+  { id: '1020', tweet: makeTweet('1020', USERS.clean), section: 'HighQuality' },
+  { id: '1021', tweet: makeTweet('1021', USERS.odd) },
+  // null is no data, not "false"
+  { id: '1022', tweet: makeTweet('1022', USERS.unsure) },
 ];
 // the logged-in user. the store has a Viewer record linking to the User (Viewer -> user_results -> result); the nav has the
 // profile link (aria-label "profile", href /Me: case is ignored). ?nonav=1: no nav link, the store only; ?nolog=1: logged out

@@ -13,6 +13,8 @@ article{display:block;width:600px;margin:10px auto;padding:10px;border:1px solid
 //  - post: the props of the action bar div[role=group][id]: children[1].props.retweetWithCommentLink.state.quotedStatus
 //    is the tweet (possibly_sensitive, possibly_sensitive_editable, mediaVisibilityResults, user{...})
 //  - profile: the fiber of [data-testid=UserName]: pendingProps.children[0].props.children[1].props.user
+//  - reply on a post's page: the props of the article's parent: children.props.entry.itemMetadata.clientEventInfo.details
+//    .conversationDetails.conversationSection (shadowban scanner issue 783)
 // cases are the posts below; "where" says where the props sit (bar = the real path, wrapper = a moved path, none = no data).
 const Q = new URLSearchParams(location.search);
 const user = (o = {}) => ({ screen_name: 'nasa', possibly_sensitive: false, has_graduated_access: true, profile_interstitial_type: '', withheld_in_countries: [], ...o });
@@ -34,6 +36,11 @@ const POSTS = [
   // the logged-in user's own posts: clean, and a sensitive post (?meflag=1 flags the account itself)
   { id: '1016', tweet: { user: user({ screen_name: 'me', possibly_sensitive: Q.get('meflag') === '1' }) } },
   { id: '1017', tweet: { possibly_sensitive: true, possibly_sensitive_editable: true, user: user({ screen_name: 'me', possibly_sensitive: Q.get('meflag') === '1' }) } },
+  // replies on a post's page, by the section x put them in
+  { id: '1018', section: 'LowQuality', tweet: { user: user() } },
+  { id: '1019', section: 'AbusiveQuality', tweet: { user: user() } },
+  { id: '1020', section: 'HighQuality', tweet: { user: user() } },
+  { id: '1021', tweet: { user: user({ screen_name: 'odd', profile_interstitial_type: 'fake_account' }) } },
 ];
 // the logged-in user: the profile tab of the app bar (the nav link says /Me, the account is "me": case is ignored).
 // ?nolog=1: logged out, no link; ?late=1: the link shows up after a while
@@ -56,6 +63,7 @@ function addPost(p) {
   const set = (el, props) => { el['__reactProps$abc'] = props; };
   if (p.where === 'wrapper') set(article.firstElementChild, { children: { props: { deep: [{ x: 1 }, { status: p.tweet }] } } });
   else if (p.where !== 'none') set(bar, { children: [null, { props: { retweetWithCommentLink: { state: { quotedStatus: p.tweet } } } }] });
+  if (p.section) set(cell, { children: { props: { entry: { itemMetadata: { clientEventInfo: { details: { conversationDetails: { conversationSection: p.section } } } } } } } });
   return article;
 }
 window.addPost = addPost;

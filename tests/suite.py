@@ -84,17 +84,21 @@ OFFENSIVE = 'profile marked as offensive'
 LIMITED = 'new or limited account'
 PSENS = 'post marked as sensitive'
 AGE = 'post age restricted'
+SPAM = 'reply ranked low by x (probable spam)'
+ABUSE = 'reply ranked low by x (possibly offensive)'
+ODD = 'profile behind a warning by x (fake account)'
 
 def expected(layout):
     e = {
         '1001': OK, '1002': bad(FLAG), '1003': bad(MEDIA), '1004': bad(OFFENSIVE), '1005': bad('account withheld in de, tr'),
         '1006': bad(LIMITED), '1007': bad(PSENS), '1008': bad(AGE), '1011': NONE, '1012': NONE, '1014': OK,
         '1013': bad(FLAG, 'account withheld in fr', LIMITED, PSENS), '1016': OK, '1017': bad(PSENS),
+        '1018': bad(SPAM), '1019': bad(ABUSE), '1020': OK, '1021': bad(ODD),
     }
     if layout == 'old':
         e.update({'1009': bad(AGE), '1010': OK})
     else:
-        e.update({'1009': OK, '1010': OK, '1015': bad(FLAG)})
+        e.update({'1009': OK, '1010': OK, '1015': bad(FLAG), '1022': NONE})
     return e
 
 # ── layouts ──────────────────────────────────────────────────────────────────
@@ -118,6 +122,10 @@ async def layout_checks(p, layout):
               only('1009', '1010', '1015'), {k: got.get(k) for k in ('1009', '1010', '1015')})
     check(f'{T}10 several problems listed together, account first then post', only('1013'), got.get('1013'))
     check(f'{T}11 missing or broken data shows nothing (no tweet, no user, unknown record)', only('1011', '1012'), {k: got.get(k) for k in ('1011', '1012')})
+    check(f'{T}11b replies x put in its low ranked sections, a normal reply stays clean', only('1018', '1019', '1020'), {k: got.get(k) for k in ('1018', '1019', '1020')})
+    check(f'{T}11c a profile warning of a type without its own text is a problem, never "no problems found"', only('1021'), got.get('1021'))
+    if layout == 'new':
+        check(f'{T}11d account flag present but null: no data, not "no problems found"', only('1022'), got.get('1022'))
     check(f'{T}12 every post checked: nothing left out, nothing doubled', got == want, {k: v for k, v in got.items() if want.get(k) != v})
 
     where = await ev(pg, """() => { const n = document.querySelector('#t1002 .xshadow-note');
@@ -151,6 +159,13 @@ async def layout_checks(p, layout):
     below = 'uname' if layout == 'old' else 'handle'
     check(f'{T}17 profile: green notice under the name and handle', got == [1, 'ok', ['no problems found'], below], got)
     await b.close()
+    # x's profile tabs keep the header; the reposts tab came with x-web (checked on x.com, 22 dec 2026)
+    tabs = {}
+    for tab in ('with_replies', 'reposts', 'media'):
+        b, pg, st = await setup(p, layout, f'/nasa/{tab}', '?' + ALL)
+        tabs[tab] = (await ev(pg, PROFILE))[0]
+        await b.close()
+    check(f'{T}17b profile: the notice shows on the profile\'s tabs too', set(tabs.values()) == {1}, tabs)
     flagged = '/flagged' if layout == 'old' else '/nasa'
     b, pg, st = await setup(p, layout, flagged, '?flag=1&' + ALL)
     got = await ev(pg, PROFILE)
@@ -190,7 +205,7 @@ async def places(p, layout):
     got, _ = await posts('?' + cfg(postsOwn=True, postsOthers=True))
     check(f'{T}23 other people\'s posts on: every problem shows, no green notice', shown(got) == reds | {'1017'} and not greens(got), sorted(shown(got) ^ (reds | {'1017'})))
     got, _ = await posts('?' + cfg(postsOwn=False, postsOthers=True, postsClean=True))
-    check(f'{T}24 own posts off, others + no-problem on: everything but your own posts', shown(got) == set(full) - {'1011', '1012', '1016', '1017'}, sorted(set(full) - shown(got)))
+    check(f'{T}24 own posts off, others + no-problem on: everything but your own posts', shown(got) == set(full) - {'1011', '1012', '1016', '1017', '1022'}, sorted(set(full) - shown(got)))
     got, _ = await posts('?' + cfg(postsOwn=True, postsClean=True))
     check(f'{T}25 no-problem on, others off: your clean post gets the green notice too, the others stay hidden', shown(got) == {'1016', '1017'} and got['1016'] == OK and got['1017'] == bad(PSENS), shown(got))
     got, _ = await posts('?' + cfg(postsOwn=False, postsOthers=False, postsClean=True))
