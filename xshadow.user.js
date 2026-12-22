@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.2.5
+// @version      0.2.6
 // @description  see shadowban and sensitive flags on x (twitter) posts and profiles · old and new layout
 // @author       13c37
 // @license      MIT
@@ -148,6 +148,7 @@
     if (!user) return null;
     return {
       user,
+      known: true, // x leaves out fields that are false here
       tweet: {
         possibly_sensitive: tweet.possibly_sensitive === true,
         possibly_sensitive_editable: tweet.possibly_sensitive_editable,
@@ -252,12 +253,15 @@
       }
     }
     const want = ownStatusId(article);
-    const tweet = records.find((r) => r.rest_id === want) || records[0];
+    // another post's data is no answer for this one
+    const tweet = want ? records.find((r) => r.rest_id === want) : records[0];
     if (!tweet) return null;
-    const user = newUser(read, link(read, link(read, link(read, tweet, 'core'), 'user_results'), 'result'));
+    const author = link(read, link(read, link(read, tweet, 'core'), 'user_results'), 'result');
+    const user = newUser(read, author);
     if (!user) return null;
     return {
       user,
+      known: !!fullUser(read, author),
       tweet: {
         possibly_sensitive: pick(read, tweet, 'possibly_sensitive', { via: ['legacy'] }) === true,
         // not seen in the new client's store (dec 2026): then age restriction can't be told
@@ -287,7 +291,7 @@
     return null;
   }
 
-  /** a profile's user, only once the store has the profile's own fields: a post author's record lacks them, read as clean */
+  /** a user, only once the store has the account fields: a timeline author's record lacks them, which is no data, not clean */
   function fullUser(read, rec) {
     if (!isObj(rec) || pick(read, rec, 'possibly_sensitive', { via: ['legacy'] }) === undefined) return null;
     return newUser(read, rec);
@@ -334,16 +338,28 @@
 
   // posts: once per post (WeakMap by article, keyed by status id so a recycled article is redone)
   let posts = new WeakMap();
-  const MAX_TRIES = 20;
+  const QUICK_TRIES = 20;
   const RETRY_MS = 400;
+  const SLOW_RETRY_MS = 3000; // after the quick tries: the data can still come much later, or never
 
-  /** one read attempt per RETRY_MS: a scan runs on every dom change, which would use up the tries while x still loads */
+  let retryTimer;
+  let retryAt = 0;
+  /** scan again in `ms`; one timer for all posts and the profile, the earliest wins */
+  function retryIn(ms) {
+    const at = Date.now() + ms;
+    if (retryAt && retryAt <= at) return;
+    clearTimeout(retryTimer);
+    retryAt = at;
+    retryTimer = setTimeout(() => { retryAt = 0; queueScan(); }, ms);
+  }
+  const pause = (st) => (st.tries < QUICK_TRIES ? RETRY_MS : SLOW_RETRY_MS);
+
+  /** one read attempt per pause: a scan runs on every dom change */
   function attempt(st) {
-    const now = Date.now();
-    if (st.tries >= MAX_TRIES) return false;
-    if (now - (st.last || 0) < RETRY_MS) return void setTimeout(queueScan, RETRY_MS - (now - st.last)), false;
+    const wait = pause(st) - (Date.now() - (st.last || 0));
+    if (wait > 0) return retryIn(wait), false;
     st.tries++;
-    st.last = now;
+    st.last = Date.now();
     return true;
   }
 
@@ -367,8 +383,10 @@
     if (!st.problems) {
       if (!attempt(st)) return;
       const data = guard(() => (isNewClient() ? readNewPost(article) : readOldPost(article)));
-      if (!data) return void setTimeout(queueScan, RETRY_MS);
-      st.problems = analyze(data);
+      const problems = data ? analyze(data) : [];
+      // a flag counts as soon as it is seen, "no problem" only once the account fields are there
+      if (!problems.length && !data?.known) return retryIn(pause(st));
+      st.problems = problems;
       st.author = data.user.screen_name;
     }
     if (!shown('posts', st.author, st.problems)) return;
@@ -417,7 +435,7 @@
     if (!profile.problems) {
       if (!attempt(profile)) return;
       const user = guard(target.read);
-      if (!user) return void setTimeout(queueScan, RETRY_MS);
+      if (!user) return retryIn(pause(profile));
       profile.problems = analyze({ user });
     }
     if (!shown('profile', name, profile.problems)) return;
@@ -535,6 +553,10 @@
     announcing = true;
     document.dispatchEvent(new CustomEvent(PANEL_EVENT));
     announcing = false;
+    // another tab may have saved since this page loaded: take its values over first, or the next change here would undo them
+    const before = JSON.stringify(settings);
+    Object.assign(settings, migrate(GM_getValue('settings', {})));
+    if (JSON.stringify(settings) !== before) refresh();
     const inputs = {};
     const row = ([key, label, , hint]) => {
       const input = h('input', { type: 'checkbox', role: 'switch', className: 'xshadow-switch' });
@@ -611,7 +633,6 @@
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });
     overlay.addEventListener('change', save);
-    overlay.addEventListener('input', save);
     fill(settings);
     filling = false;
     document.addEventListener('keydown', onKey, true);

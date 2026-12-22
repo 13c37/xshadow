@@ -44,11 +44,17 @@ settings are per place, as in the original: **your own** and **other people's**,
 ## troubleshooting
 
 - **no notices at all**: with the default settings that is normal: only flagged profiles show one. to test the script, turn on **also when there's no problem** for profiles and open a profile. still nothing: the script isn't running. check that it is enabled for x.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
-- **no notice on some posts**: by default posts show none, and once turned on, only those with a problem (see the settings above). otherwise x did not hand over the data for that post (ads, some embedded cards): the script shows nothing rather than guess.
+- **no notice on some posts**: by default posts show none, and once turned on, only those with a problem (see the settings above). otherwise x did not hand over the data for that post (ads, some embedded cards): the script shows nothing rather than guess. that is also why **no problems found** is rare on timelines of the new layout: x sends the author's account data only with their profile, see [docs/detection.md](docs/detection.md).
 - **a red notice, but the account is fine** (or the other way round): the flags are x's own account-level signs, and as the original shadowban scanner says, they can give false positives and false negatives. they are a hint, not a verdict.
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.2.6
+
+- fix: on the new layout, posts could show "no problems found" although x had not sent the author's account data. on a timeline x usually doesn't, so a post there now only shows flags that are really known; the green notice appears once the account data is there, for example after you opened the author's profile
+- fix: flags that arrive late still show, and a post never shows another post's result
+- fix: settings changed in another open tab are no longer undone by the next change in this one
 
 ### 0.2.5
 

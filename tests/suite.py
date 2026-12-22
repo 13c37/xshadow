@@ -374,6 +374,51 @@ async def second_copy(p):
     check('C2 second copy: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+async def partial_data(p):
+    """new layout: a timeline author's record has no account fields; the post's own flag is there"""
+    partial = """(name) => { const u = makeUser(name, { possibly_sensitive: true, withheld: ['de'] }); const r = records[u];
+        window.__full = { ...r }; for (const k of ['possibly_sensitive', 'has_graduated_access', 'profile_metadata', 'legacy']) delete r[k]; return u; }"""
+    b, pg, st = await setup(p, 'new', '/home', '?' + ALL)
+    await ev(pg, f"""() => {{ const u = ({partial})('part');
+        addPost({{ id: '3001', tweet: makeTweet('3001', u, {{ possibly_sensitive: false }}) }});
+        addPost({{ id: '3002', tweet: makeTweet('3002', u, {{ possibly_sensitive: true }}) }});
+        addPost({{ id: '3003', tweet: makeTweet('9999', USERS.sens) }}); }}""")
+    await pg.wait_for_timeout(700)
+    got = await ev(pg, NOTES)
+    check('P1 author without account fields: no "no problems found"', got['3001'] == NONE, got['3001'])
+    check('P2 author without account fields: the post\'s own flag still shows', got['3002'] == bad(PSENS), got['3002'])
+    check('P3 only another post\'s data in reach: nothing', got['3003'] == NONE, got['3003'])
+    # past the 20 quick tries (8 s), then the fields arrive without any other change on the page
+    await pg.wait_for_timeout(9500)
+    timers = await ev(pg, """() => new Promise((done) => { const real = window.setTimeout; let n = 0; window.setTimeout = (...a) => (n++, real(...a));
+        const tick = setInterval(() => document.body.append(document.createElement('i')), 20); real(() => { clearInterval(tick); window.setTimeout = real; done(n); }, 1000); })""")
+    check('P4 waiting for data starts one timer, not one per change and post', timers <= 3, timers)
+    await ev(pg, "() => { Object.assign(records['U-part'], window.__full); }")
+    await pg.wait_for_timeout(3600)
+    got = await ev(pg, NOTES)
+    check('P5 account fields that arrive late (after 10 s) still show', got['3001'] == bad(FLAG, 'account withheld in de'), got['3001'])
+    check('P6 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+async def two_tabs(p):
+    b, a, st = await setup(p, 'new', '/home')
+    c = await a.context.new_page()
+    await goto(c, 'https://x.com/home')
+    menu = "() => window.__menu.find((m) => m.name === 'settings').fn()"
+    await ev(a, menu)
+    await ev(a, "() => { const real = window.GM_setValue; window.__saves = 0; window.GM_setValue = (...v) => (window.__saves++, real(...v)); }")
+    await a.click('.xshadow-overlay input[data-key=postsOthers]')
+    check('T1 one click saves once', await ev(a, 'window.__saves') == 1, await ev(a, 'window.__saves'))
+    await ev(c, menu)
+    await c.wait_for_timeout(300)
+    shown = await ev(c, "() => document.querySelector('.xshadow-overlay input[data-key=postsOthers]').checked")
+    got = await ev(c, NOTES)
+    check('T2 a tab opened before shows the other tab\'s change when its panel opens, and applies it', shown and got['1002'] == bad(FLAG), (shown, got['1002']))
+    await c.click('.xshadow-overlay input[data-key=profileClean]')
+    stored = await ev(c, "() => JSON.parse(localStorage.getItem('gm:settings'))")
+    check('T3 its next change keeps the other tab\'s', stored == {**DEFAULTS, 'postsOthers': True, 'profileClean': True}, stored)
+    await b.close()
+
 async def setup_count(pg):
     """notices a single copy gives on the new layout's home page: one per post that has data"""
     return len([1 for v in (await ev(pg, NOTES)).values() if v[0] == 1])
@@ -383,7 +428,7 @@ async def main():
         for layout in ('new', 'old'):
             await layout_checks(p, layout)
             await places(p, layout)
-        for part in (migration, settings, second_copy):
+        for part in (migration, partial_data, settings, two_tabs, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))
