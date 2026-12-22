@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.2.6
+// @version      0.2.7
 // @description  see shadowban and sensitive flags on x (twitter) posts and profiles · old and new layout
 // @author       13c37
 // @license      MIT
@@ -641,23 +641,31 @@
     panel.focus();
   }
 
-  // ── settings entry in x's nav ────────────────────────────────────────────
-  // one "Scripts" entry above x's own "More" for all of the author's x scripts (xtweaks docs/x-ui-rules.md, rule 10): a
-  // copy of x's More button, so it looks and collapses like x's own entries. a click asks every script for its row
+  // ── settings entry in x's More menu ──────────────────────────────────────
+  // one "Scripts" row above "Settings and privacy" for all of the author's x scripts (xtweaks docs/x-ui-rules.md, rule 10): a
+  // copy of x's settings row, so it looks like x's own. a click closes x's menu and asks every script for its row
   // (13c37:settings-menu); each one that runs adds a button that opens its panel. one script: its panel opens at once.
   // the attribute names and the event are a contract between all of them; whichever script comes first adds the entry.
-  // the same block is in every single script; xtweaks has it in src/core.js.
-  function navSettings(name, open) {
+  // the same block is in every script.
+  function navSettings(name, icon, open) {
     const EVENT = '13c37:settings-menu', ENTRY = 'data-13c37-settings', MENU = 'data-13c37-menu';
-    const GEAR = 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm-1.5 3.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0zM13.33 3h-2.66l-.5 2.4a7 7 0 0 0-1.6.93l-2.33-.78-1.33 2.3 1.83 1.63a7.1 7.1 0 0 0 0 1.84l-1.83 1.63 1.33 2.3 2.33-.78c.48.38 1.02.7 1.6.93l.5 2.4h2.66l.5-2.4a7 7 0 0 0 1.6-.93l2.33.78 1.33-2.3-1.83-1.63a7.1 7.1 0 0 0 0-1.84l1.83-1.63-1.33-2.3-2.33.78a7 7 0 0 0-1.6-.93zm-1.54 2h.42l.42 2.03.53.18c.62.21 1.18.54 1.66.96l.42.37 1.97-.66.21.36-1.55 1.38.11.55a5 5 0 0 1 0 1.92l-.11.55 1.55 1.38-.21.36-1.97-.66-.42.37c-.48.42-1.04.75-1.66.96l-.53.18-.42 2.03h-.42l-.42-2.03-.53-.18a5 5 0 0 1-1.66-.96l-.42-.37-1.97.66-.21-.36 1.55-1.38-.11-.55a5 5 0 0 1 0-1.92l.11-.55-1.55-1.38.21-.36 1.97.66.42-.37c.48-.42 1.04-.75 1.66-.96l.53-.18z';
+    // x's own icon-code
+    const CODE = 'm10.85 10.5-3.11 3.42-1.48-1.34 1.89-2.08-1.89-2.08 1.48-1.34zM14.1 2.5q1.65-.02 2.7.06c.74.06 1.38.18 1.97.48a5 5 0 0 1 2.19 2.19c.3.6.42 1.23.48 1.96q.08 1.06.06 2.71v4.2q.02 1.65-.06 2.7a5 5 0 0 1-.48 1.97 5 5 0 0 1-2.19 2.19c-.6.3-1.23.42-1.96.48q-1.06.08-2.71.06H9.9q-1.65.02-2.7-.06a5 5 0 0 1-1.97-.48 5 5 0 0 1-2.19-2.19c-.3-.6-.42-1.23-.48-1.96q-.07-1.06-.06-2.71V9.9q-.02-1.65.06-2.7c.06-.74.18-1.38.48-1.97a5 5 0 0 1 2.19-2.19c.6-.3 1.23-.42 1.96-.48q1.06-.07 2.71-.06zm-4.2 2c-1.14 0-1.93 0-2.55.05-.6.05-.95.14-1.21.28a3 3 0 0 0-1.31 1.3 3 3 0 0 0-.28 1.22c-.05.62-.05 1.41-.05 2.55v4.2c0 1.14 0 1.93.05 2.55.05.6.14.95.28 1.21a3 3 0 0 0 1.3 1.31c.27.14.62.23 1.22.28.62.05 1.41.05 2.55.05h4.2c1.14 0 1.93 0 2.55-.05.6-.05.95-.14 1.21-.28a3 3 0 0 0 1.31-1.3c.14-.27.23-.62.28-1.22.05-.62.05-1.41.05-2.55V9.9c0-1.14 0-1.93-.05-2.55a3 3 0 0 0-.28-1.21 3 3 0 0 0-1.3-1.31 3 3 0 0 0-1.22-.28c-.62-.05-1.41-.05-2.55-.05z';
+    // x-web's own menu values; the fallbacks are the old layout's look.
+    // the nav rule hides the entry older versions of the scripts still add there
     const CSS = `
-      .x13-menu { position: fixed; z-index: 2147483646; min-width: 180px; padding: 4px 0; border-radius: 16px; background: #fff; color: #0f1419;
-        box-shadow: rgba(101, 119, 134, .2) 0 0 15px, rgba(101, 119, 134, .15) 0 0 3px 1px;
-        font: 700 15px/20px TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-      .x13-menu.x13-dark { background: #000; color: #e7e9ea; box-shadow: rgba(255, 255, 255, .2) 0 0 15px, rgba(255, 255, 255, .15) 0 0 3px 1px; }
-      .x13-menu button { display: block; width: 100%; padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-      .x13-menu button:hover, .x13-menu button:focus-visible { outline: 0; background: rgba(15, 20, 25, .1); }
-      .x13-menu.x13-dark button:hover, .x13-menu.x13-dark button:focus-visible { background: rgba(231, 233, 234, .1); }`;
+      nav [${ENTRY}] { display: none !important; }
+      [${ENTRY}] { cursor: pointer; }
+      [${ENTRY}]:hover, [${ENTRY}]:focus-visible { outline: 0; background-color: var(--x-hover-subtle, rgba(127, 127, 127, .15)); }
+      .x13-list { --bg: #fff; --fg: #0f1419; --glow: rgba(101, 119, 134, .2) 0 0 15px, rgba(101, 119, 134, .15) 0 0 3px 1px;
+        position: fixed; z-index: 2147483646; box-sizing: border-box; min-width: 180px; padding: 4px; border: .5px solid var(--x-border-normal, transparent);
+        border-radius: calc(16px * var(--x-radius-m, 1)); background: var(--x-bg-modal, var(--bg)); color: var(--x-fg-primary, var(--fg)); box-shadow: var(--x-shadow-lg, var(--glow));
+        font: 500 calc(15px * var(--x-font-scale, 1))/calc(20px * var(--x-font-scale, 1)) var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
+      .x13-list.x13-dark { --bg: #000; --fg: #e7e9ea; --glow: rgba(255, 255, 255, .2) 0 0 15px, rgba(255, 255, 255, .15) 0 0 3px 1px; }
+      .x13-list button { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 10px 12px; border: 0; border-radius: calc(16px * var(--x-radius-m, 1));
+        background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .x13-list button:hover, .x13-list button:focus-visible { outline: 0; background: var(--x-hover-subtle, rgba(127, 127, 127, .15)); }
+      .x13-list svg, .x13-list button:not(:has(svg))::before { content: ""; flex: none; width: 20px; height: 20px; }`;
 
     const dark = () => {
       const theme = document.documentElement.dataset.theme;
@@ -665,49 +673,60 @@
       const [r, g, b] = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
       return r + g + b < 384;
     };
-
-    // x's More button: the old layout's by test id, x-web's as the menu button of the nav that holds the home link
-    const moreButton = () => {
-      const old = document.querySelector('[data-testid="AppTabBar_More_Menu"]');
-      if (old) return old;
-      const nav = document.querySelector('nav a[href="/home"]')?.closest('nav');
-      return nav ? [...nav.querySelectorAll(':scope > button[aria-haspopup="menu"]')].pop() || null : null;
+    const stop = (e) => (e.preventDefault(), e.stopPropagation());
+    const draw = (svg, d) => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill-rule', 'evenodd');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'currentColor');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.replaceChildren(path);
+      return svg;
     };
 
-    const toggleMenu = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const open = document.querySelector(`[${MENU}]`);
-      if (open) return open.remove();
-      const entry = e.currentTarget;
-      if (!document.querySelector('style[data-x13-menu]')) {
-        const style = document.createElement('style');
-        style.setAttribute('data-x13-menu', '');
-        style.textContent = CSS;
-        document.head.append(style);
-      }
-      const menu = document.createElement('div');
-      menu.className = `x13-menu${dark() ? ' x13-dark' : ''}`;
-      menu.setAttribute('role', 'menu');
-      menu.setAttribute(MENU, '');
-      document.body.append(menu);
+    // x's menu fades out and hands the focus back to More: once it's gone, return it to what we opened
+    const keepFocus = (menu) => {
+      const ours = document.activeElement;
+      if (ours === document.body || menu.contains(ours)) return;
+      const gone = new MutationObserver(() => {
+        if (menu.isConnected) return;
+        gone.disconnect();
+        requestAnimationFrame(() => ours.isConnected && !ours.closest('body > *').contains(document.activeElement) && ours.focus());
+      });
+      gone.observe(document.body, { childList: true, subtree: true });
+    };
+
+    const openList = (box) => {
+      document.querySelector(`[${MENU}]`)?.remove();
+      const list = document.createElement('div');
+      list.className = `x13-list${dark() ? ' x13-dark' : ''}`;
+      list.setAttribute('role', 'menu');
+      list.setAttribute('aria-label', 'Scripts');
+      list.setAttribute(MENU, '');
+      document.body.append(list);
       // every script of the set adds its row now
       document.dispatchEvent(new CustomEvent(EVENT));
-      const rows = [...menu.children];
+      const rows = [...list.children].sort((a, b) => a.textContent.localeCompare(b.textContent));
       if (rows.length < 2) {
-        menu.remove();
+        list.remove();
         return rows[0]?.click();
       }
-      rows.sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach((row) => menu.append(row));
-      const box = entry.getBoundingClientRect();
-      menu.style.left = `${Math.round(box.left)}px`;
-      menu.style.bottom = `${Math.round(innerHeight - box.top + 4)}px`;
-      const close = (ev) => {
-        if (ev.type === 'keydown' ? ev.key !== 'Escape' : ev.type === 'pointerdown' && (menu.contains(ev.target) || entry.contains(ev.target))) return;
-        menu.remove();
+      list.append(...rows);
+      // where x's menu was, growing up from the same corner
+      list.style.left = `${box.left}px`;
+      list.style.bottom = `${innerHeight - box.bottom}px`;
+      const close = (e) => {
+        if (e.type === 'pointerdown' && list.contains(e.target)) return;
+        if (e.type === 'keydown') {
+          const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+          if (step) return stop(e), rows.at((rows.indexOf(document.activeElement) + step) % rows.length).focus();
+          if (e.key !== 'Escape') return;
+        }
+        list.remove();
       };
       const off = new MutationObserver(() => {
-        if (menu.isConnected) return;
+        if (list.isConnected) return;
         off.disconnect();
         document.removeEventListener('pointerdown', close, true);
         document.removeEventListener('keydown', close, true);
@@ -717,53 +736,77 @@
       document.addEventListener('pointerdown', close, true);
       document.addEventListener('keydown', close, true);
       window.addEventListener('resize', close);
-      menu.querySelector('button')?.focus();
+      rows[0].focus();
     };
 
-    const navEntry = () => {
-      if (document.querySelector(`[${ENTRY}]`)) return;
-      const more = moreButton();
-      if (!more) return;
-      const entry = more.cloneNode(true);
-      for (const attr of ['id', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'data-testid', 'data-slot', 'data-state', 'data-popup-open'])
-        entry.removeAttribute(attr);
-      for (const el of entry.querySelectorAll('[id], [data-testid]')) (el.removeAttribute('id'), el.removeAttribute('data-testid'));
+    const addEntry = () => {
+      const settings = document.querySelector('[role="menu"] a[role="menuitem"][href="/settings"]');
+      const menu = settings?.closest('[role="menu"]');
+      if (!menu || menu.querySelector(`[${ENTRY}]`)) return;
+      // x-web wraps every row in a div of its own, the old layout doesn't
+      const wrapped = settings.parentElement.children.length === 1;
+      const row = wrapped ? settings.parentElement : settings;
+      const copy = row.cloneNode(true);
+      const entry = wrapped ? copy.firstElementChild : copy;
+      for (const el of [copy, ...copy.querySelectorAll('*')]) for (const attr of ['id', 'data-testid', 'href']) el.removeAttribute(attr);
       entry.setAttribute(ENTRY, '');
-      entry.setAttribute('aria-label', 'Scripts');
+      // x's hover style wants it; x sets it itself on its own rows
+      entry.setAttribute('data-highlighted', '');
+      entry.tabIndex = -1;
       entry.title = 'settings of the 13c37 scripts';
-      // the icon: x's own svg element with a gear inside, so its size and colour stay x's
+      // x's own svg element with another path inside, so its size and colour stay x's
       const svg = entry.querySelector('svg');
-      if (svg) {
-        svg.removeAttribute('data-icon');
-        svg.setAttribute('viewBox', '0 0 24 24');
-        svg.innerHTML = `<path d="${GEAR}"></path>`;
-      }
-      // the label: the last element with text and no children ("More", in any language)
+      if (svg) (svg.removeAttribute('data-icon'), draw(svg, CODE));
+      // the label: the last element with text and no children ("Settings and privacy", in any language)
       const label = [...entry.querySelectorAll('*')].filter((el) => !el.children.length && el.textContent.trim()).pop();
-      if (label) (label.textContent = 'Scripts', label.removeAttribute('data-label'));
-      entry.addEventListener('click', toggleMenu);
-      more.before(entry);
+      if (label) label.textContent = 'Scripts';
+
+      const go = (e) => {
+        stop(e);
+        const box = menu.getBoundingClientRect();
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+        openList(box);
+        keepFocus(menu);
+      };
+      entry.addEventListener('click', go);
+      // x's arrow keys only know x's rows: step onto and off ours here, leave the rest to x
+      menu.addEventListener('keydown', (e) => {
+        if (!entry.isConnected) return;
+        const at = document.activeElement;
+        if (at === entry && (e.key === 'Enter' || e.key === ' ')) return go(e);
+        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        const rows = [...menu.querySelectorAll('[role="menuitem"]')].filter((el) => el.offsetHeight);
+        const next = step && rows.includes(at) && rows[rows.indexOf(at) + step];
+        if (next && (at === entry || next === entry)) (stop(e), next.focus());
+      }, true);
+      row.before(copy);
     };
 
-    // this script's row in the menu
+    // this script's row in the list
     document.addEventListener(EVENT, () => {
-      const menu = document.querySelector(`[${MENU}]`);
-      if (!menu) return;
+      const list = document.querySelector(`[${MENU}]`);
+      if (!list) return;
       const row = document.createElement('button');
       row.type = 'button';
       row.setAttribute('role', 'menuitem');
-      row.textContent = name;
-      row.onclick = () => (menu.remove(), open());
-      menu.append(row);
+      row.append(draw(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), icon), name);
+      row.onclick = () => (list.remove(), open());
+      list.append(row);
     });
-    // x renders its nav late and again on some pages: add the entry whenever it's missing
+    // x builds its menu on every open: add the entry whenever it's missing
     let queued = false;
     const check = () => {
       queued = false;
-      navEntry();
+      addEntry();
     };
     // the script starts before the page has a body
     const watch = () => {
+      if (!document.querySelector('style[data-x13-list]')) {
+        const style = document.createElement('style');
+        style.setAttribute('data-x13-list', '');
+        style.textContent = CSS;
+        document.head.append(style);
+      }
       new MutationObserver(() => queued || ((queued = true), requestAnimationFrame(check))).observe(document.body, { childList: true, subtree: true });
       check();
     };
@@ -772,7 +815,7 @@
   }
 
   GM_registerMenuCommand('settings', openSettings);
-  navSettings('xshadow', openSettings);
+  navSettings('xshadow', 'M20.4 16.63c1.14-1.4 2-2.96 2.67-4.63l-.02-.06q-.91-2.34-2.44-4.3l-1.43 1.42A16 16 0 0 1 20.91 12q-.12.3-.37.79c-.37.7-.93 1.64-1.7 2.58C17.33 17.25 15.09 19 12 19q-1.29-.01-2.38-.37l-1.55 1.54A10 10 0 0 0 12 21c3.92 0 6.68-2.25 8.4-4.37M2.7 22.7l20-20-1.4-1.4-3.57 3.55A10 10 0 0 0 12 3C8.08 3 5.32 5.25 3.6 7.37A17 17 0 0 0 .93 12a17 17 0 0 0 3.8 5.86L1.28 21.3zM12 5C8.92 5 6.68 6.75 5.15 8.63A16 16 0 0 0 3.08 12l.38.79a16 16 0 0 0 2.68 3.66l2.41-2.42a4 4 0 0 1 5.48-5.48L16.3 6.3A8 8 0 0 0 12 5m0 5a2 2 0 0 0-1.93 2.52l2.45-2.45A2 2 0 0 0 12 10', openSettings);
 
   GM_addStyle(`
     .xshadow-note { box-sizing: border-box; display: flex; align-items: flex-start; gap: 6px; margin: 4px 0; color: rgb(113, 118, 123); --xshadow-state: rgb(0, 186, 124);

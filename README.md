@@ -30,7 +30,7 @@ updates arrive automatically through your userscript manager.
 
 open x. a flagged profile shows its notice right under the @handle. notices on posts are off by default: turn them on in the settings, for your own posts, other people's or both. how the data is read, and what is and isn't verified: [docs/detection.md](docs/detection.md).
 
-settings: **scripts** in x's left nav, right above more (or the userscript manager menu → **settings**). with more than one 13c37 script installed, **scripts** lists them and each opens its own panel. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
+settings: **scripts** in x's more menu, right above settings and privacy (or the userscript manager menu → **settings**). with more than one 13c37 script installed, **scripts** lists them and each opens its own panel. the panel follows x's light / dark theme, and opening it closes the settings panels of the other 13c37 scripts (and vice versa). changes save as you make them, **reset to defaults** asks twice, `esc` closes it.
 
 settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, that counts as a problem on all your own posts and your profile, so they show the notice wherever their switch is on.
 
@@ -55,6 +55,11 @@ settings are per place, as in the original: **your own** and **other people's**,
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.2.7
+
+- settings open from **scripts** in x's more menu now, right above settings and privacy, instead of x's left nav. new icons, and the list of several scripts looks like x's own menus.
+- until every 13c37 script is updated, older ones show in that list without an icon.
 
 ### 0.2.6
 
