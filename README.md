@@ -1,12 +1,12 @@
 # xshadow
 
+shows on x (twitter) profiles, and under posts if you turn that on, whether the account or the post is flagged: a short notice with a red dot lists what x has marked. a green **no problems found** is optional. works on the new x layout (x-web) and the old one.
+
 [![greasy fork version](https://img.shields.io/greasyfork/v/610610?label=greasy%20fork)](https://greasyfork.org/en/scripts/610610-xshadow)
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610610?label=installs)](https://greasyfork.org/en/scripts/610610-xshadow)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-shows on x (twitter) profiles, and under posts if you turn that on, whether the account or the post is flagged: a short notice with a red dot lists what x has marked. a green **no problems found** is optional. works on the new x layout (x-web) and the old one.
-
-<img src="docs/preview.webp" alt="a notice under the @handle of a made-up profile: account flagged as sensitive (possible shadowban)" width="600">
+<img src="docs/preview.webp" alt="a notice under the @handle of a made-up profile: account flagged as sensitive (possible shadowban)" width="632">
 
 <sub>the notice on a made-up profile.</sub>
 

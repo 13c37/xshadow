@@ -1,6 +1,6 @@
 **shows on profiles, and under posts if you turn that on, whether the account or the post is flagged on x.** a short notice with a red dot lists what x has marked: account flagged as sensitive, profile marked sensitive or offensive, withheld in countries, new or limited account, post marked as sensitive, post age restricted.
 
-<img src="https://raw.githubusercontent.com/13c37/xshadow/main/docs/preview.webp" alt="a notice under the @handle of a made-up profile: account flagged as sensitive (possible shadowban)" width="600">
+<img src="https://raw.githubusercontent.com/13c37/xshadow/main/docs/preview.webp" alt="a notice under the @handle of a made-up profile: account flagged as sensitive (possible shadowban)" width="632">
 
 <sub>the notice on a made-up profile.</sub>
 
