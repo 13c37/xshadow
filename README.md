@@ -10,13 +10,14 @@ shows on x (twitter) profiles, and under posts if you turn that on, whether the 
 
 <sub>the notice on a made-up profile.</sub>
 
-a rewrite as a userscript of the browser extension [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) by robot-inventor (mit), which stopped working on x's new web client.
+a rewrite as a userscript of the browser extension [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) by robot-inventor (mit). it began when the original did not work on x's new web client; since its version 4.2.0 (december 2026) it does again.
 
 - **account flagged as sensitive**: x's account-level sensitive flag, or a profile marked as sensitive media or offensive (the usual shadowban sign)
 - **withheld**: the account is withheld in the listed countries
 - **new or limited account**: x has not given the account full access yet
 - **post marked as sensitive** and **post age restricted** (age restriction only where x exposes the data, see [docs/detection.md](docs/detection.md))
 - **reply ranked low**: on a post's page, x sorted the reply into its **show probable spam** or possibly offensive section at the end
+- **x's own report**: your own profile's notice and the settings link x's monthly report on your account, which has labels no script can see
 - **everything is read from data x already loaded**: no extra requests, nothing is sent anywhere
 
 ## install
@@ -46,6 +47,8 @@ settings are per place, as in the original: **your own** and **other people's**,
 | profiles: other people's profiles | on | the notice under other profiles |
 | profiles: also when there's no problem | off | a profile shows the notice only when a problem was found |
 
+below the switches, **x's own report on your account** opens [x.com/i/under_the_hood](https://x.com/i/under_the_hood): last month's labels on your account and posts, such as spam. only you can see yours, and x wants at least 10 posts in that month and an account at least a year old. the script only links it and reads nothing from it.
+
 "your own" is the account you are logged in with. if the script can't tell which one it is, every post and profile counts as someone else's. changes apply at once.
 
 ## troubleshooting
@@ -57,6 +60,10 @@ settings are per place, as in the original: **your own** and **other people's**,
 - **debug**: open devtools (`f12`) → console and filter for `[xshadow]`.
 
 ## changelog
+
+### 0.4.0
+
+- new: a link to x's own report on your account, in the notice on your own profile and in the settings. it lists last month's labels that no script can see, such as spam
 
 ### 0.3.0
 
