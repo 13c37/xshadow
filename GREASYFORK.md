@@ -1,5 +1,9 @@
 **shows on profiles, and under posts if you turn that on, whether the account or the post is flagged on x.** a short notice with a red dot lists what x has marked: account flagged as sensitive, profile marked sensitive or offensive, withheld in countries, new or limited account, post marked as sensitive, post age restricted.
 
+<img src="https://raw.githubusercontent.com/13c37/xshadow/main/docs/preview.webp" alt="a notice under the @handle of a made-up profile: account flagged as sensitive (possible shadowban)" width="600">
+
+<sub>the notice on a made-up profile.</sub>
+
 **works on the new x layout** (x-web) **and the old one.** everything is read from data x already loaded, nothing is sent anywhere.
 
 a rewrite as a userscript of the shadowban scanner extension by robot-inventor (mit), which stopped working on x's new web client.
