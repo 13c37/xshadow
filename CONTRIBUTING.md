@@ -38,6 +38,10 @@ published as [script 610610](https://greasyfork.org/en/scripts/610610-xshadow). 
 
 the idea and the rules come from [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) (mit, robot-inventor). keep the credit in the readme, the license and the panel's credits line; if more of its logic is reused, keep its copyright notice.
 
+### screenshot
+
+`docs/preview.webp` shows the real script on the test page (`tests/fixture_new.html`), styled like an x profile with a made-up account. never use a real flagged account: it would point at that person. take it again when the notice changes.
+
 ### detection
 
 what x exposes changes. a field that is missing is "no data", never "no problem" and never an error; the script shows nothing rather than guess. record what was verified on the real client in `docs/detection.md`.

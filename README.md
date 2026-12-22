@@ -6,6 +6,10 @@
 
 shows on x (twitter) profiles, and under posts if you turn that on, whether the account or the post is flagged: a short notice with a red dot lists what x has marked. a green **no problems found** is optional. works on the new x layout (x-web) and the old one.
 
+<img src="docs/preview.webp" alt="a notice under the @handle of a made-up profile: account flagged as sensitive (possible shadowban)" width="600">
+
+<sub>the notice on a made-up profile.</sub>
+
 a rewrite as a userscript of the browser extension [shadowban scanner](https://github.com/Robot-Inventor/shadowban-scanner) by robot-inventor (mit), which stopped working on x's new web client.
 
 - **account flagged as sensitive**: x's account-level sensitive flag, or a profile marked as sensitive media or offensive (the usual shadowban sign)
