@@ -4,6 +4,8 @@
 
 <sub>the notice on a made-up profile.</sub>
 
+<img src="https://raw.githubusercontent.com/13c37/xshadow/main/docs/settings.webp" alt="the xshadow settings panel" width="300">
+
 **works on the new x layout** (x-web) **and the old one.** everything is read from data x already loaded, nothing is sent anywhere.
 
 a rewrite as a userscript of the shadowban scanner extension by robot-inventor (mit), which stopped working on x's new web client.
