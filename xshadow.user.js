@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.3.0
+// @version      0.4.0
 // @description  see shadowban and sensitive flags on x (twitter) posts and profiles · old and new layout
 // @author       13c37
 // @license      MIT
@@ -56,7 +56,10 @@
   const settings = migrate(stored);
   if (stored && typeof stored === 'object' && ['posts', 'profile', 'onlyProblems'].some((key) => key in stored)) GM_setValue('settings', { ...settings });
 
-  /** [section, [[key, label, control, hint?]]]; control: 'switch' */
+  // x's own monthly report on the labels it put on your account and posts (spam and more); x shows everyone only their own
+  const REPORT_URL = 'https://x.com/i/under_the_hood';
+
+  /** [section, [[key, label, control, hint?]]]; control: 'switch', or 'link' (the key is its address) */
   const FIELDS = [
     ['posts', [
       ['postsOwn', 'your own posts', 'switch'],
@@ -67,6 +70,7 @@
       ['profileOwn', 'your own profile', 'switch'],
       ['profileOthers', 'other people\'s profiles', 'switch'],
       ['profileClean', 'also when there\'s no problem', 'switch', 'off: a profile shows the notice only when a problem was found'],
+      [REPORT_URL, 'x\'s own report on your account', 'link', 'last month\'s labels that this script can\'t see, such as spam. x wants 10 posts last month and an account at least a year old'],
     ]],
   ];
 
@@ -341,12 +345,13 @@
   }
 
   // ── notices ──────────────────────────────────────────────────────────────
-  function makeNote(problems, extra) {
+  function makeNote(problems, extra, own) {
     const bad = problems.length > 0;
     const note = h('div', { className: 'xshadow-note', role: 'note', title: 'xshadow: based on what x sends to your browser. account checks can be wrong either way.' },
       h('span', { className: 'xshadow-dot' }),
       // a profile's notice is one line under the handle (like a ban line on a game profile), a post's one line per problem
       h('div', {}, ...(bad ? (extra?.profile ? [problems.join(' · ')] : problems) : ['no problems found']).map((text) => h('div', { textContent: text }))));
+    if (own) note.lastElementChild.lastElementChild.append(' · ', h('a', { href: REPORT_URL, textContent: 'x\'s own report', target: '_blank', rel: 'noopener' }));
     note.dataset.state = bad ? 'bad' : 'ok';
     Object.assign(note.dataset, extra);
     return note;
@@ -465,7 +470,7 @@
       profile.problems = analyze({ user });
     }
     if (!shown('profile', name, profile.problems)) return;
-    profile.note = makeNote(profile.problems, { profile: name });
+    profile.note = makeNote(profile.problems, { profile: name }, name === viewer);
     target.at.after(profile.note);
   }
 
@@ -584,11 +589,13 @@
     Object.assign(settings, migrate(GM_getValue('settings', {})));
     if (JSON.stringify(settings) !== before) refresh();
     const inputs = {};
-    const row = ([key, label, , hint]) => {
+    const row = ([key, label, control, hint]) => {
+      const text = h('span', { textContent: label }, hint && h('small', { textContent: hint }));
+      if (control === 'link') return h('a', { className: 'xshadow-row', href: key, target: '_blank', rel: 'noopener' }, text, h('span', { className: 'xshadow-open', textContent: 'open' }));
       const input = h('input', { type: 'checkbox', role: 'switch', className: 'xshadow-switch' });
       input.dataset.key = key;
       inputs[key] = input;
-      return h('label', { className: 'xshadow-row' }, h('span', { textContent: label }, hint && h('small', { textContent: hint })), input);
+      return h('label', { className: 'xshadow-row' }, text, input);
     };
     const fill = (values) => {
       for (const [key, input] of Object.entries(inputs)) input.checked = values[key];
@@ -848,6 +855,7 @@
       font: 13px/16px var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
     .xshadow-note[data-state="bad"] { --xshadow-state: rgb(244, 33, 46); }
     .xshadow-dot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--xshadow-state); opacity: .7; }
+    .xshadow-note a { color: inherit; text-decoration: underline; }
     .xshadow-overlay { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(91, 112, 131, .4);
       font: 15px/1.35 var(--x-font-sans, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
     .xshadow-panel { color-scheme: light; --bg: #fff; --fg: #0f1419; --muted: #536471; --line: #cfd9de; --accent: var(--x-fg-brand, #1d9bf0);
@@ -872,6 +880,9 @@
     .xshadow-panel h3 { margin: 14px 0 4px; font-size: 17px; font-weight: 800; }
     .xshadow-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; cursor: pointer; }
     .xshadow-row small { display: block; color: var(--muted); font-size: 13px; }
+    .xshadow-panel a.xshadow-row { text-decoration: none; }
+    .xshadow-panel .xshadow-open { flex: none; color: var(--accent); }
+    .xshadow-row:hover .xshadow-open { text-decoration: underline; }
     .xshadow-switch { appearance: none; flex: none; position: relative; width: 44px; height: 24px; margin: 0; border-radius: 12px;
       background: var(--line); cursor: pointer; transition: background-color .2s; }
     .xshadow-switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;

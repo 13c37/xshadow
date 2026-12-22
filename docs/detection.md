@@ -57,6 +57,10 @@ checked on x.com (22 dec 2026, new client, logged in, one busy thread): all 121 
 - the old client's path was not checked live.
 - open: whether x sends authors `LowQuality` for their own reply.
 
+## what only x's own report shows
+
+labels such as `SPAM_HIGH_RECALL` or `DO_NOT_AMPLIFY` are not in the page's data. x lists them per month at `https://x.com/i/under_the_hood`, for the logged-in account only ([x's label list](https://github.com/xai-org/x-algorithm/blob/main/under-the-hood/strato/lib/underTheHoodLabels.strato)). opened on x.com on 22 dec 2026: it forwards to `/i/jf/under_the_hood` and asks for 10 or more posts in the prior month and an account at least 1 year old. xshadow links it and never loads or reads it.
+
 ## who is "you"
 
 the settings tell your own posts and profile from other people's, so the script needs the logged-in account's screen name (compared case-insensitively with a post's author or the profile name). it looks until found, then keeps it; unknown means every place counts as someone else's.

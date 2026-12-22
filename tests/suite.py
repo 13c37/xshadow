@@ -293,7 +293,7 @@ async def settings(p):
     b, pg, st = await setup(p, 'new')
     panel = """() => { const o = document.querySelector('.xshadow-overlay'); if (!o) return null;
         const v = Object.fromEntries([...o.querySelectorAll('input')].map((i) => [i.dataset.key, i.checked]));
-        return { ...v, sections: [...o.querySelectorAll('h3')].map((h) => h.textContent), labels: [...o.querySelectorAll('.xshadow-row > span')].map((e) => e.firstChild.textContent),
+        return { ...v, sections: [...o.querySelectorAll('h3')].map((h) => h.textContent), labels: [...o.querySelectorAll('.xshadow-row > span:first-child')].map((e) => e.firstChild.textContent),
                  dark: o.firstElementChild.classList.contains('xshadow-dark'), version: o.querySelector('.xshadow-version').textContent,
                  scheme: getComputedStyle(o.firstElementChild).colorScheme }; }"""
     async def open_panel():
@@ -304,8 +304,8 @@ async def settings(p):
     got = await open_panel()
     defaults = DEFAULTS
     check('S2 settings: shows the defaults (own posts, own and other people\'s profiles, no-problem for profiles)', got and {k: got[k] for k in defaults} == defaults, got)
-    check('S2b settings: sections "posts" and "profiles", three switches each, lowercase labels',
-          got and got['sections'] == ['posts', 'profiles'] and got['labels'] == ['your own posts', "other people's posts", "also when there's no problem", 'your own profile', "other people's profiles", "also when there's no problem"], got)
+    check('S2b settings: sections "posts" and "profiles", three switches each and the report link, lowercase labels',
+          got and got['sections'] == ['posts', 'profiles'] and got['labels'] == ['your own posts', "other people's posts", "also when there's no problem", 'your own profile', "other people's profiles", "also when there's no problem", "x's own report on your account"], got)
     check("S3 settings: dark like x's dark theme, version shown", got and got['dark'] and got['scheme'] == 'dark' and got['version'] == 'vTEST', got)
     got = await ev(pg, """() => { const r = document.querySelector('.xshadow-panel').getBoundingClientRect(), h = document.querySelector('.xshadow-panel header').getBoundingClientRect();
         return { centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2, header: h.height > 30 && h.top >= r.top }; }""")
@@ -380,6 +380,33 @@ async def settings(p):
     check('S13 settings: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+async def report(p):
+    """the link to x's own visibility report: only where it is about you"""
+    url = 'https://x.com/i/under_the_hood'
+    links = "() => [...document.querySelectorAll('.xshadow-note')].map((n) => [n.lastElementChild.textContent, ...[...n.querySelectorAll('a')].map((a) => [a.href, a.target, a.rel])])"
+    async def notes(layout, path, query):
+        b, pg, st = await setup(p, layout, path, query)
+        got = await ev(pg, links)
+        await b.close()
+        return got, st['errs']
+    link = [url, '_blank', 'noopener']
+    posts_off = cfg(profileClean=True)
+    for layout, T in (('new', 'N'), ('old', 'O')):
+        flagged, e1 = await notes(layout, '/me', '?meflag=1')
+        clean, e2 = await notes(layout, '/me', '?' + posts_off)
+        check(f"U1{T} your own profile's notice links x's own report, flagged or not", flagged == [[FLAG + " · x's own report", link]] and clean == [["no problems found · x's own report", link]], (flagged, clean))
+        other, e3 = await notes(layout, '/nasa', '?' + posts_off)
+        anon, e4 = await notes(layout, '/me', '?nolog=1&' + posts_off)
+        check(f'U2{T} no link on someone else\'s profile, or while it is unknown who you are', other == [['no problems found']] and anon == [['no problems found']], (other, anon))
+        posts, e5 = await notes(layout, '/home', '?' + ALL)
+        check(f'U3{T} no link under posts, no page errors', len(posts) > 10 and all(len(n) == 1 for n in posts) and not (e1 + e2 + e3 + e4 + e5), [n for n in posts if len(n) > 1])
+    b, pg, st = await setup(p, 'new')
+    await ev(pg, "() => window.__menu[0].fn()")
+    got = await ev(pg, """() => { const a = document.querySelector('.xshadow-panel main a.xshadow-row'); if (!a) return null;
+        const r = a.getBoundingClientRect(); return [a.href, a.target, a.rel, a.closest('section').querySelector('h3').textContent, r.height >= 44]; }""")
+    check("U4 settings: a row under profiles opens x's own report", got == [url, '_blank', 'noopener', 'profiles', True], got)
+    await b.close()
+
 async def second_copy(p):
     b, pg, st = await setup(p, 'new', copies=2)
     menu = await ev(pg, '() => window.__menu.length')
@@ -443,7 +470,7 @@ async def main():
         for layout in ('new', 'old'):
             await layout_checks(p, layout)
             await places(p, layout)
-        for part in (migration, partial_data, settings, two_tabs, second_copy):
+        for part in (migration, partial_data, settings, report, two_tabs, second_copy):
             await part(p)
     failed = [n for n, ok in R if not ok]
     print(f'\n{len(R) - len(failed)}/{len(R)} passed' + (''.join('\n  FAIL ' + n for n in failed)))

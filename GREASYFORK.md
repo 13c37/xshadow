@@ -8,12 +8,13 @@
 
 **works on the new x layout** (x-web) **and the old one.** everything is read from data x already loaded, nothing is sent anywhere.
 
-a rewrite as a userscript of the shadowban scanner extension by robot-inventor (mit), which stopped working on x's new web client.
+a rewrite as a userscript of the shadowban scanner extension by robot-inventor (mit). it began when the original did not work on x's new web client; since its version 4.2.0 (december 2026) it does again.
 
 ### usage
 - open x: a flagged profile shows its notice right under the @handle
 - notices on posts and the green "no problems found" are off by default, turn them on in the settings
 - settings: userscript manager menu → **settings** (per place: your own and other people's posts and profiles, and whether to also show "no problems found")
+- your own profile's notice and the settings link x's own monthly report on your account, which has labels no script can see, such as spam
 
 the flags are x's own account-level signs and can be wrong in both directions: a hint, not a verdict.
 
