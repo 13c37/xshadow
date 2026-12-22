@@ -8,10 +8,13 @@ xshadow reads what x's own web app already holds in memory for each post and pro
 |---|---|
 | account flagged as sensitive (possible shadowban) | `user.possibly_sensitive` |
 | profile marked as sensitive media / offensive | `profile_interstitial_type` is `sensitive_media` / `offensive_profile_content` |
+| profile behind a warning by x (type) | `profile_interstitial_type` is any other non-empty value; [twi-ext](https://github.com/Robot-Inventor/twi-ext) also lists `fake_account` and `timeout` |
 | account withheld in de, tr | `withheld_in_countries` is not empty |
 | new or limited account | `has_graduated_access === false` (a missing value counts as fine, like the original) |
 | post marked as sensitive | `tweet.possibly_sensitive` |
 | post age restricted | `possibly_sensitive && possibly_sensitive_editable === false`, or a blurred image interstitial (old client only) |
+| reply ranked low by x (probable spam) | the reply's `conversation_section` is `LowQuality` |
+| reply ranked low by x (possibly offensive) | the reply's `conversation_section` is `AbusiveQuality` |
 
 no data, or data of an unexpected shape, shows nothing. the original warns that the account-level flags can have false positives and false negatives; they are a hint.
 
@@ -38,6 +41,22 @@ checked on x.com (22 dec 2026, logged in, home timeline: 123 posts by 61 authors
 - a post that already shows a flag is not read again, so account flags that arrive after it are added when x draws the post anew.
 - if none of the fragments has the `rest_id` of the article's link, there is no data. another post's record is never used in its place (none of the 123 posts needed it).
 
+### replies x ranks low
+
+on a post's page x sorts every reply into a section and sends it along with the reply. the idea is from shadowban scanner's open issue [783](https://github.com/Robot-Inventor/shadowban-scanner/issues/783).
+
+| client | path |
+|---|---|
+| new | the nearest fiber above the `article` with `item: { __id }`: `TimelineTimelineItem` → `client_event_info` → `details` → `conversation_details` → `conversation_section` |
+| old | props of the article's parent: `children.props.entry.itemMetadata.clientEventInfo.details.conversationDetails.conversationSection` |
+
+checked on x.com (22 dec 2026, new client, logged in, one busy thread): all 121 sections loaded with the page were `HighQuality`; after a click on x's own **show probable spam** button 72 `LowQuality` ones came, and all 18 replies drawn there had it. the post itself has no section.
+
+- it describes one reply under one post as sent to this viewer. it says nothing about the account, so the text never calls it a shadowban.
+- `AbusiveQuality` was not seen live; the value comes from issue 783.
+- the old client's path was not checked live.
+- open: whether x sends authors `LowQuality` for their own reply.
+
 ## who is "you"
 
 the settings tell your own posts and profile from other people's, so the script needs the logged-in account's screen name (compared case-insensitively with a post's author or the profile name). it looks until found, then keeps it; unknown means every place counts as someone else's.
@@ -48,7 +67,8 @@ the settings tell your own posts and profile from other people's, so the script 
 ## verified and not
 
 - verified on real x (dec 2026): the new client's fiber and store path and the field list above, read in a logged-in session. which account fields post authors have: see above.
+- verified on real x (22 dec 2026, new client): a clean profile has `possibly_sensitive: false`, `profile_interstitial_type: ""` and `withheld_in_countries: null`. the logged-in user is found both ways: one nav link with an `aria-label` containing "profil", and `Viewer` → `user_results` → `result`, both naming the same account.
+- the one profile checked that day had no `has_graduated_access`; only the logged-in user's record had it. so "new or limited account" may only ever show for your own account on the new client.
 - not available on the new client: `possibly_sensitive_editable` and the media visibility data, so "post age restricted" can only show on the old client. the media-level flags the store has (`sensitive_media_warning`) are not used: the original does not use them and their meaning is unverified.
-- not verified on the real x: how the logged-in user is found. the nav link's `aria-label` and the `Viewer` record (and its link to the user) are modelled on the fixtures, not read from a live session.
 - not verified on the real page: where the notice sits on the new client (before the action bar for posts, right under the @handle for profiles, or under the `/<name>/following` row if x draws no handle); the tests only check the simulated pages.
 - the old client was not checked live, its paths come from the original and from twi-ext, which reads the same props.

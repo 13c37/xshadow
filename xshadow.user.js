@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.2.7
+// @version      0.3.0
 // @description  see shadowban and sensitive flags on x (twitter) posts and profiles · old and new layout
 // @author       13c37
 // @license      MIT
@@ -142,6 +142,15 @@
     return null;
   }
 
+  /** on a post's page: the section x sorted this reply into (HighQuality, LowQuality, AbusiveQuality), '' if it says none */
+  function oldReplySection(article) {
+    for (let el = article.parentElement, i = 0; el && i < 4; el = el.parentElement, i++) {
+      const section = propsOf(el)?.children?.props?.entry?.itemMetadata?.clientEventInfo?.details?.conversationDetails?.conversationSection;
+      if (typeof section === 'string') return section;
+    }
+    return '';
+  }
+
   function readOldPost(article) {
     const tweet = oldTweet(article);
     const user = tweet && userFrom(tweet.user);
@@ -154,6 +163,7 @@
         possibly_sensitive_editable: tweet.possibly_sensitive_editable,
         // the original also counts a blurred image interstitial as age restriction
         blurred: typeof tweet.mediaVisibilityResults?.blurred_image_interstitial?.opacity === 'number',
+        section: oldReplySection(article),
       },
     };
   }
@@ -240,6 +250,17 @@
     return m ? m[1] : '';
   }
 
+  /** like oldReplySection: the nearest timeline item on the way up that has a section */
+  function newReplySection(read, chain) {
+    for (const fiber of chain) {
+      const id = fiber.memoizedProps?.item?.__id;
+      const info = typeof id === 'string' && link(read, read.get(id), 'client_event_info');
+      const section = info && val(link(read, link(read, info, 'details'), 'conversation_details'), 'conversation_section');
+      if (typeof section === 'string') return section;
+    }
+    return '';
+  }
+
   function readNewPost(article) {
     const chain = fiberChain(article);
     const read = readerFrom(chain);
@@ -267,6 +288,7 @@
         // not seen in the new client's store (dec 2026): then age restriction can't be told
         possibly_sensitive_editable: pick(read, tweet, 'possibly_sensitive_editable', { via: ['legacy'] }),
         blurred: false,
+        section: newReplySection(read, chain),
       },
     };
   }
@@ -293,23 +315,27 @@
 
   /** a user, only once the store has the account fields: a timeline author's record lacks them, which is no data, not clean */
   function fullUser(read, rec) {
-    if (!isObj(rec) || pick(read, rec, 'possibly_sensitive', { via: ['legacy'] }) === undefined) return null;
+    if (!isObj(rec) || typeof pick(read, rec, 'possibly_sensitive', { via: ['legacy'] }) !== 'boolean') return null;
     return newUser(read, rec);
   }
 
   // ── rules (shadowban scanner's) ──────────────────────────────────────────
+  const INTERSTITIALS = { sensitive_media: 'profile marked as sensitive media', offensive_profile_content: 'profile marked as offensive' };
+  const LOW_SECTIONS = { LowQuality: 'reply ranked low by x (probable spam)', AbusiveQuality: 'reply ranked low by x (possibly offensive)' };
+
   /** list of problems; empty = none found */
   function analyze({ user, tweet }) {
     const problems = [];
     if (user.possibly_sensitive) problems.push('account flagged as sensitive (possible shadowban)');
-    if (user.profile_interstitial_type === 'sensitive_media') problems.push('profile marked as sensitive media');
-    if (user.profile_interstitial_type === 'offensive_profile_content') problems.push('profile marked as offensive');
+    const interstitial = user.profile_interstitial_type;
+    if (interstitial) problems.push(INTERSTITIALS[interstitial] || `profile behind a warning by x (${interstitial.replaceAll('_', ' ')})`);
     if (user.withheld_in_countries.length) problems.push(`account withheld in ${user.withheld_in_countries.join(', ')}`);
     if (user.has_graduated_access === false) problems.push('new or limited account');
     if (tweet) {
       const restricted = (tweet.possibly_sensitive && tweet.possibly_sensitive_editable === false) || tweet.blurred;
       if (restricted) problems.push('post age restricted');
       else if (tweet.possibly_sensitive) problems.push('post marked as sensitive');
+      if (LOW_SECTIONS[tweet.section]) problems.push(LOW_SECTIONS[tweet.section]);
     }
     return problems;
   }
@@ -423,7 +449,7 @@
   }
 
   function processProfile() {
-    const m = /^\/([A-Za-z0-9_]{1,20})(?:\/(?:with_replies|highlights|media|articles|likes))?\/?$/.exec(location.pathname);
+    const m = /^\/([A-Za-z0-9_]{1,20})(?:\/(?:with_replies|reposts|highlights|media|articles|likes))?\/?$/.exec(location.pathname);
     const name = m && !RESERVED.has(m[1].toLowerCase()) ? m[1].toLowerCase() : '';
     if (profile.name !== name) {
       profile.note?.remove();
