@@ -29,6 +29,15 @@ posts are relay fragment refs, not data. from an `article` the script takes its 
 
 fields found on the real client (checked on x.com, 13 dec 2026): `User.possibly_sensitive`, `User.has_graduated_access`, `UserProfileMetadata.profile_interstitial_type`, `ApiUser.withheld_in_countries`, `LegacyTweet.possibly_sensitive`. profile: a `user` prop with `__id` on the way up from `main h1`; if there is none, the store is searched for the user with the url's screen name.
 
+### post authors have no account fields on timelines
+
+checked on x.com (22 dec 2026, logged in, home timeline: 123 posts by 61 authors). every author's `User` record lacked `possibly_sensitive`, `has_graduated_access`, `withheld_in_countries` and `profile_interstitial_type`, and none of them came later. the post's own `LegacyTweet.possibly_sensitive` is there. a profile page loads the account fields into the profile's own `User` record. so for posts:
+
+- a flag shows as soon as it is seen, also with a partial author record (usually "post marked as sensitive").
+- "no problems found" needs the account fields (`User.possibly_sensitive` is present). until then the post shows nothing and is read again: 20 times every 400 ms, then every 3 s.
+- a post that already shows a flag is not read again, so account flags that arrive after it are added when x draws the post anew.
+- if none of the fragments has the `rest_id` of the article's link, there is no data. another post's record is never used in its place (none of the 123 posts needed it).
+
 ## who is "you"
 
 the settings tell your own posts and profile from other people's, so the script needs the logged-in account's screen name (compared case-insensitively with a post's author or the profile name). it looks until found, then keeps it; unknown means every place counts as someone else's.
@@ -38,7 +47,7 @@ the settings tell your own posts and profile from other people's, so the script 
 
 ## verified and not
 
-- verified on real x (dec 2026): the new client's fiber and store path and the field list above, read in a logged-in session.
+- verified on real x (dec 2026): the new client's fiber and store path and the field list above, read in a logged-in session. which account fields post authors have: see above.
 - not available on the new client: `possibly_sensitive_editable` and the media visibility data, so "post age restricted" can only show on the old client. the media-level flags the store has (`sensitive_media_warning`) are not used: the original does not use them and their meaning is unverified.
 - not verified on the real x: how the logged-in user is found. the nav link's `aria-label` and the `Viewer` record (and its link to the user) are modelled on the fixtures, not read from a live session.
 - not verified on the real page: where the notice sits on the new client (before the action bar for posts, right under the @handle for profiles, or under the `/<name>/following` row if x draws no handle); the tests only check the simulated pages.
