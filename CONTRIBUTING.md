@@ -42,6 +42,8 @@ the idea and the rules come from [shadowban scanner](https://github.com/Robot-In
 
 `docs/preview.webp` shows the real script on the test page (`tests/fixture_new.html`), styled like an x profile with a made-up account. never use a real flagged account: it would point at that person. take it again when the notice changes.
 
+`docs/settings.webp` is a real capture of the panel in a normal browser on x, dark theme, default settings, not rendered from the test page. take it again when the panel changes.
+
 ### detection
 
 what x exposes changes. a field that is missing is "no data", never "no problem" and never an error; the script shows nothing rather than guess. record what was verified on the real client in `docs/detection.md`.

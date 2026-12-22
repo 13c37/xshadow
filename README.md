@@ -34,6 +34,8 @@ settings: **scripts** in x's left nav, right above more (or the userscript manag
 
 settings are per place, as in the original: **your own** and **other people's**, for posts and for profiles, plus whether to also show the green notice when there is no problem. if your own account is flagged, that counts as a problem on all your own posts and your profile, so they show the notice wherever their switch is on.
 
+<img src="docs/settings.webp" alt="the xshadow settings panel" width="300">
+
 | setting | default | what it does |
 |---|---|---|
 | posts: your own posts | off | the notice under your own posts |
