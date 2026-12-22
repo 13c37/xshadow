@@ -112,14 +112,15 @@ const addNav = () => document.querySelector('main').insertAdjacentHTML('beforebe
 const login = () => { addViewer(); if (!Q.get('nonav')) addNav(); };
 if (!Q.get('nolog')) Q.get('late') ? setTimeout(login, 1200) : login();
 const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z"></path></svg>';
-const actions = () => `<div role="group" aria-label="1 reply, 2 reposts, 3 likes"><div data-engagement-action="reply"><button>${icon}</button></div>
+// a post without any reply, repost or like has a plain div as its bar, no role (real page, 22 dec 2026); here: the replies
+const actions = (noCounts) => `<div${noCounts ? '' : ' role="group" aria-label="1 reply, 2 reposts, 3 likes"'}><div data-engagement-action="reply"><button>${icon}</button></div>
   <div data-engagement-action="like"><button>${icon}</button></div><div><button data-engagement-action="share" aria-label="Share" aria-haspopup="menu">${icon}</button></div></div>`;
 function addPost(p) {
   const wrap = document.createElement('div');
   wrap.setAttribute('role', 'link');
   wrap.dataset.href = `/nasa/status/${p.id}`;
   wrap.innerHTML = `<article id="t${p.id}"><div><span>@x</span> · <a href="/nasa/status/${p.id}"><time>dec 1</time></a></div>
-    <p>post ${p.id}</p><div role="link" data-slot="embedded-tweet-frame"><article id="q${p.id}"><p>quoted</p></article></div>${actions()}</article>`;
+    <p>post ${p.id}</p><div role="link" data-slot="embedded-tweet-frame"><article id="q${p.id}"><p>quoted</p></article></div>${actions(p.section)}</article>`;
   document.getElementById('timeline').append(wrap);
   const article = wrap.firstElementChild;
   if (p.tweet !== null) {

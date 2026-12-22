@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xshadow
 // @namespace    https://github.com/13c37/xshadow
-// @version      0.4.0
+// @version      0.4.1
 // @description  see shadowban and sensitive flags on x (twitter) posts and profiles · old and new layout
 // @author       13c37
 // @license      MIT
@@ -399,7 +399,10 @@
       const text = [...article.querySelectorAll('[data-testid="tweetText"]')].find((t) => !t.closest('[role="link"]'));
       if (text) return [text, 'after'];
     }
-    const bar = [...article.querySelectorAll('[role="group"]')].find((g) => g.closest('article') === article && (g.id || g.querySelector('[data-engagement-action], [data-testid="like"]')));
+    // x-web makes the bar a role=group only once the post has a reply, repost or like: go by its buttons
+    const button = [...article.querySelectorAll('[data-engagement-action="reply"], [data-engagement-action="like"], [data-testid="reply"], [data-testid="like"]')].find((b) => b.closest('article') === article);
+    const group = button?.closest('[role="group"]');
+    const bar = group && article.contains(group) ? group : button?.parentElement;
     return bar ? [bar, 'before'] : null;
   }
 

@@ -132,6 +132,9 @@ async def layout_checks(p, layout):
       return [n.previousElementSibling?.dataset.testid ?? null, n.nextElementSibling?.getAttribute('role'), n.closest('article').id]; }""")
     # old: right after the post's own text; x-web (no stable text selector): right before the action bar
     check(f'{T}13 notice sits under the post text', where == (['tweetText', None, 't1002'] if layout == 'old' else [None, 'group', 't1002']), where)
+    if layout == 'new':
+        where = await ev(pg, "() => { const n = document.querySelector('#t1018 .xshadow-note'); return [!!n?.nextElementSibling?.querySelector(':scope > [data-engagement-action=\"like\"]'), n?.closest('article').id]; }")
+        check('N13b a post without counts, whose action bar has no role, gets its notice in the same place', where == [True, 't1018'], where)
 
     await ev(pg, "() => { window.__posts = []; const a = addPost({ id: '2001', tweet: " + ("{ user: { screen_name: 'late', possibly_sensitive: true, has_graduated_access: true, profile_interstitial_type: '', withheld_in_countries: [] } }" if layout == 'old' else "(() => { return window.__late; })()") + " }); }") if layout == 'old' else None
     if layout == 'new':

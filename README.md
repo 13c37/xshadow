@@ -61,6 +61,10 @@ below the switches, **x's own report on your account** opens [x.com/i/under_the_
 
 ## changelog
 
+### 0.4.1
+
+- fix: on the new layout, a post without any reply, repost or like got no notice. that is most of the replies x ranks low
+
 ### 0.4.0
 
 - new: a link to x's own report on your account, in the notice on your own profile and in the settings. it lists last month's labels that no script can see, such as spam
