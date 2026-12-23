@@ -13,7 +13,7 @@ a rewrite as a userscript of the shadowban scanner extension by robot-inventor (
 ### usage
 - open x: a flagged profile shows its notice right under the @handle
 - notices on posts and the green "no problems found" are off by default, turn them on in the settings
-- settings: userscript manager menu → **settings** (per place: your own and other people's posts and profiles, and whether to also show "no problems found")
+- settings: **scripts** in x's more menu, or userscript manager menu → **settings** (per place: your own and other people's posts and profiles, and whether to also show "no problems found")
 - your own profile's notice and the settings link x's own monthly report on your account, which has labels no script can see, such as spam
 
 the flags are x's own account-level signs and can be wrong in both directions: a hint, not a verdict.

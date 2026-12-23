@@ -5,7 +5,7 @@ userscript that shows under x's posts and profiles whether the account or the po
 ## git and prs
 
 - work on a branch, open a pr, squash-merge it (title = pr title), then delete the branch.
-- ci (`.github/workflows/tests.yml`) runs `node --check` and the playwright suite on every pr, plus actionlint on the workflows. merge only when it is green.
+- ci (`.github/workflows/tests.yml`) runs `node --check` and both playwright suites on every pr, plus actionlint on the workflows. merge only when it is green.
 - pin actions to a commit sha with the version as a comment (`uses: actions/checkout@<sha> # v7.0.1`).
 - lasting decisions go into this file or `docs/` in the same pr that makes them.
 
@@ -20,9 +20,9 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### tests
 
-- run `python tests/suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
+- run `python tests/suite.py` and `python tests/nav_suite.py` (all pass) before every push (setup in [tests/README.md](tests/README.md)).
 - a bug fix comes with a check that fails without it; new behaviour comes with checks. the fixtures copy how x builds its data and pages: when x changes them, change the fixture first.
-- the suite cannot see the real x: check user-facing changes in the real browser on both layouts before merging.
+- the suites cannot see the real x: check user-facing changes in the real browser on both layouts before merging.
 
 ### releases
 
