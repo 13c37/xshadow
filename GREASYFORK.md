@@ -16,6 +16,6 @@ a rewrite as a userscript of the shadowban scanner extension by robot-inventor (
 - settings: **scripts** in x's more menu, or userscript manager menu → **settings** (per place: your own and other people's posts and profiles, and whether to also show "no problems found")
 - your own profile's notice and the settings link x's own monthly report on your account, which has labels no script can see, such as spam
 
-the flags are x's own account-level signs and can be wrong in both directions: a hint, not a verdict.
+the flags are x's own account-level signs and can be wrong: a flagged account may be fine, and an unflagged one may still be limited.
 
 source, changelog & bug reports: [github.com/13c37/xshadow](https://github.com/13c37/xshadow)
